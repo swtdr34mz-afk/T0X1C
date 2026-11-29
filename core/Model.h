@@ -95,15 +95,19 @@ struct Step {
     std::array<int8_t, kModLanes> mod{{-1, -1, -1, -1}};   /* -1: nothing sent at this step */
 };
 
+/* (the big ones get their constructors in Model.cpp, out of line, and their arrays without "{}": value-initialising
+ * nested arrays of these in a header made GCC 11 take forever in every file that includes it) */
 struct Lane {
+    Lane();
     uint8_t note = 36;                 /* DRUM: the lane's note */
     bool mute = false;
-    std::array<Step, kSteps> steps{};
+    std::array<Step, kSteps> steps;
 };
 
 struct Pattern {
+    Pattern();
     uint8_t length = 16;               /* 1..64 */
-    std::array<Lane, kLanes> lanes{};
+    std::array<Lane, kLanes> lanes;
 };
 
 struct ModLane {
@@ -144,6 +148,7 @@ struct Stoch {
 };
 
 struct Track {
+    Track();
     std::string name;
     Mode mode = Mode::Mono;
     uint8_t channel = 1;               /* 1..16 */
@@ -166,7 +171,7 @@ struct Track {
     std::array<ModLane, kModLanes> mods{};
     Lfo lfo{};
     Stoch stoch{};
-    std::array<Pattern, kPatterns> patterns{};
+    std::array<Pattern, kPatterns> patterns;
     Pattern &pat() { return patterns[pattern % kPatterns]; }
     const Pattern &pat() const { return patterns[pattern % kPatterns]; }
 };
@@ -199,13 +204,14 @@ inline int scaleNotes(int s, int *out)
 }
 
 struct Project {
+    Project();
     std::string name = "INIT";
     uint8_t root = 0;                  /* 0 = C */
     uint8_t scale = 2;                 /* minor */
     double bpm = 120.0;                /* the standalone's tempo (in a DAW: the host's) */
     uint32_t seed = 0x70C1C;           /* the randomness: the same seed plays the same "random" */
     uint8_t sceneQuant = 1;            /* scene and pattern changes: 0 at once, 1 next bar, 2 end of pattern */
-    std::array<Track, kTracks> tracks{};
+    std::array<Track, kTracks> tracks;
     std::array<Scene, kScenes> scenes{};
 };
 

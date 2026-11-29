@@ -67,7 +67,7 @@ juce_add_binary_data(T0x1cData SOURCES
     fonts/BarlowCondensed-Bold.ttf
     fonts/BarlowCondensed-Light.ttf)
 
-set(TX_CORE core/Engine.cpp core/Gen.cpp core/Text.cpp core/Factory.cpp)
+set(TX_CORE core/Model.cpp core/Engine.cpp core/Gen.cpp core/Text.cpp core/Factory.cpp)
 target_sources(T0x1c PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
 target_include_directories(T0x1c PRIVATE core src)
 
