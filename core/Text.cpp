@@ -3,6 +3,7 @@
  * empty project is a few hundred bytes. Unknown lines are skipped (newer versions stay readable). */
 #include "Gen.h"
 #include <algorithm>
+#include <memory>
 #include <sstream>
 
 namespace tx
@@ -105,7 +106,8 @@ bool fromText(const std::string &text, Project &out)
     std::string line;
     if (!std::getline(in, line) || line.rfind("T0X1C", 0) != 0)
         return false;
-    Project p;
+    auto pp = std::make_unique<Project>();   /* (a megabyte: on the heap, not the stack) */
+    Project &p = *pp;
     initProject(p);
     for (auto &tr : p.tracks)
         for (auto &pat : tr.patterns)
@@ -224,7 +226,7 @@ bool fromText(const std::string &text, Project &out)
     }
     if (!ended)
         return false;
-    out = std::move(p);
+    out = p;
     return true;
 }
 } // namespace tx

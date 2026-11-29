@@ -50,9 +50,9 @@ int main(int argc, char **argv)
     int project = argc > 3 ? juce::String(argv[3]).getIntValue() : 1;
     juce::String ui = argc > 4 ? juce::String(argv[4]) : juce::String("1,0,0,0,0,4,0");
     auto proc = std::make_unique<T0x1cProcessor>();
-    tx::Project p;
-    tx::factoryProject(project, p);
-    proc->loadProject(p, false);
+    auto p = std::make_unique<tx::Project>();
+    tx::factoryProject(project, *p);
+    proc->loadProject(*p, false);
     proc->uiState = ui;
     proc->uiScale = 1.0f;
     proc->uiScaleSet = true;

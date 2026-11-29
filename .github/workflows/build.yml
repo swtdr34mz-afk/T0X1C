@@ -89,10 +89,11 @@ jobs:
         run: cmake --build build --config Release --parallel 4
 
       - name: self test (Linux)
-        # the processor: sound, MIDI out, the state's round trip, the MIDI export, capture
+        # the processor: sound, MIDI out, the state's round trip, the MIDI export, capture - on a stack as small as
+        # a Windows thread's (1 MB), so nothing big ever lands on one
         if: runner.os == 'Linux'
         shell: bash
-        run: xvfb-run -a build/T0x1cShot_artefacts/Release/T0x1cShot --selftest
+        run: ulimit -s 900 && xvfb-run -a build/T0x1cShot_artefacts/Release/T0x1cShot --selftest
 
       - name: pluginval (Windows)
         # the plugin checked as a host would: loading, parameters fuzzed, state saved and restored, the editor

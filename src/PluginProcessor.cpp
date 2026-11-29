@@ -57,10 +57,8 @@ T0x1cProcessor::T0x1cProcessor()
         f = 0;
     recStart.fill(-1);
     recAt.fill(-1e9);
-    Project p;
-    factoryProject(1, p);   /* (a new instance plays something: TOXIC TECHNO) */
+    factoryProject(1, engine.p);   /* (a new instance plays something: TOXIC TECHNO) */
     presetIndex = 1;
-    engine.p = p;
     projectToParams();
 }
 
@@ -148,9 +146,9 @@ void T0x1cProcessor::undo()
         const juce::SpinLock::ScopedLockType sl(lock);
         redoStack.push_back(juce::String(toText(engine.p)));
     }
-    Project p;
-    if (fromText(undoStack.back().toStdString(), p))
-        loadProject(p, false);
+    auto p = std::make_unique<Project>();
+    if (fromText(undoStack.back().toStdString(), *p))
+        loadProject(*p, false);
     undoStack.pop_back();
 }
 
@@ -162,9 +160,9 @@ void T0x1cProcessor::redo()
         const juce::SpinLock::ScopedLockType sl(lock);
         undoStack.push_back(juce::String(toText(engine.p)));
     }
-    Project p;
-    if (fromText(redoStack.back().toStdString(), p))
-        loadProject(p, false);
+    auto p = std::make_unique<Project>();
+    if (fromText(redoStack.back().toStdString(), *p))
+        loadProject(*p, false);
     redoStack.pop_back();
 }
 
@@ -225,10 +223,10 @@ bool T0x1cProcessor::saveUserProject(const juce::String &name)
 
 bool T0x1cProcessor::loadProjectFile(const juce::File &f)
 {
-    Project p;
-    if (!fromText(f.loadFileAsString().toStdString(), p))
+    auto p = std::make_unique<Project>();
+    if (!fromText(f.loadFileAsString().toStdString(), *p))
         return false;
-    loadProject(p);
+    loadProject(*p);
     return true;
 }
 
@@ -463,7 +461,8 @@ bool T0x1cProcessor::capture(juce::String &message)
 
 juce::File T0x1cProcessor::exportMidi(int trackMask, int bars, juce::String &message)
 {
-    Engine e;
+    auto ep = std::make_unique<Engine>();   /* (a project is a megabyte: on the heap) */
+    Engine &e = *ep;
     {
         const juce::SpinLock::ScopedLockType sl(lock);
         e.p = engine.p;
@@ -758,10 +757,10 @@ void T0x1cProcessor::setStateInformation(const void *data, int sizeInBytes)
     uiState = x->getStringAttribute("ui");
     presetIndex = x->getIntAttribute("preset", 0);
     if (auto *pj = x->getChildByName("PROJECT")) {
-        Project p;
-        if (fromText(pj->getAllSubText().toStdString(), p)) {
+        auto p = std::make_unique<Project>();
+        if (fromText(pj->getAllSubText().toStdString(), *p)) {
             const juce::SpinLock::ScopedLockType sl(lock);
-            engine.p = p;
+            engine.p = *p;
         }
     }
     if (auto *ps = x->getChildByName(params.state.getType()))

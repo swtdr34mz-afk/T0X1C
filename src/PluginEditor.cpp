@@ -2166,9 +2166,9 @@ void T0x1cPanel::showPresetMenu(juce::Component *c)
     m.addItem(902, "Show the folder");
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(c), [this, list](int r) {
         if (r >= 1 && r <= factoryCount()) {
-            Project p;
-            factoryProject(r - 1, p);
-            proc.loadProject(p);
+            auto p = std::make_unique<Project>();
+            factoryProject(r - 1, *p);
+            proc.loadProject(*p);
             proc.presetIndex = r - 1;
             say("LOADED " + juce::String(factoryName(r - 1)));
         } else if (r >= 100 && r < 900) {
@@ -2202,9 +2202,9 @@ void T0x1cPanel::stepPreset(int d)
     const int n = factoryCount() + list.size();
     int i = ((proc.presetIndex + d) % n + n) % n;
     if (i < factoryCount()) {
-        Project p;
-        factoryProject(i, p);
-        proc.loadProject(p);
+        auto p = std::make_unique<Project>();
+        factoryProject(i, *p);
+        proc.loadProject(*p);
     } else if (!proc.loadProjectFile(list[i - factoryCount()]))
         return;
     proc.presetIndex = i;

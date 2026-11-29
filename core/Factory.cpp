@@ -9,15 +9,58 @@ namespace tx
 {
 static const uint8_t kDrumNotes[kLanes] = {36, 38, 39, 42, 46, 45, 37, 56};
 
+/* (in place, field by field: a Project is about a megabyte, too big for a temporary on a plugin thread's stack) */
+static void resetTrack(Track &tr)
+{
+    tr.name.clear();
+    tr.mode = Mode::Mono;
+    tr.channel = 1;
+    tr.rate = 2;
+    tr.dir = Dir::Forward;
+    tr.swing = 50;
+    tr.human = 0;
+    tr.transpose = 0;
+    tr.octave = 0;
+    tr.gateScale = 100;
+    tr.velScale = 100;
+    tr.follow = -1;
+    tr.keys = false;
+    tr.mute = tr.solo = false;
+    tr.flow = Flow::Ratchet2;
+    tr.viewBase = 0;
+    tr.pattern = 0;
+    tr.voice = 0;
+    tr.device.clear();
+    for (auto &m : tr.mods)
+        m = ModLane{};
+    tr.lfo = Lfo{};
+    tr.stoch = Stoch{};
+    for (auto &pat : tr.patterns) {
+        pat.length = 16;
+        for (auto &ln : pat.lanes) {
+            ln.mute = false;
+            for (auto &st : ln.steps)
+                st = Step{};
+        }
+    }
+}
+
 void initProject(Project &p)
 {
-    p = Project{};
+    p.name = "INIT";
+    p.root = 0;
+    p.scale = 2;
+    p.bpm = 120.0;
+    p.seed = 0x70C1C;
+    p.sceneQuant = 1;
+    for (auto &s : p.scenes)
+        s = Scene{};
     ScaleMap sc(p.root, p.scale);
     static const Mode modes[kTracks] = {Mode::Drum, Mode::Mono, Mode::Chord, Mode::Mono, Mode::Poly, Mode::Stoch, Mode::Mono, Mode::Mono};
     static const char *names[kTracks] = {"DRUMS", "BASS", "CHORDS", "LEAD", "KEYS", "STOCH", "TRACK 7", "TRACK 8"};
     for (int t = 0; t < kTracks; t++) {
         Track &tr = p.tracks[(size_t)t];
-        tr = Track{};
+        resetTrack(tr);
         tr.name = names[t];
         tr.mode = modes[t];
         tr.channel = (uint8_t)(t == 0 ? 10 : t + 1);
