@@ -71,6 +71,11 @@ set(TX_CORE core/Engine.cpp core/Gen.cpp core/Text.cpp core/Factory.cpp)
 target_sources(T0x1c PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
 target_include_directories(T0x1c PRIVATE core src)
 
+# (the editor is GUI code: GCC 11 needs ages to optimise its many small functions at -O3; -O1 is plenty for it)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_source_files_properties(src/PluginEditor.cpp PROPERTIES COMPILE_OPTIONS "-O1")
+endif()
+
 set(TX_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 if(TX_LOCAL_TEST)
     list(APPEND TX_DEFS JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)

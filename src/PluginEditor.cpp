@@ -148,6 +148,12 @@ public:
     void setPage(Page p);
     void setView(View v);
     void rebuild();          /* the encoders and soft keys for the page */
+    using SoftList = std::vector<std::pair<juce::String, std::function<void()>>>;
+    void pageTrack(std::vector<Slot> &s, SoftList &soft);
+    void pageStep(std::vector<Slot> &s, SoftList &soft);
+    void pageGen(std::vector<Slot> &s, SoftList &soft);
+    void pageMod(std::vector<Slot> &s, SoftList &soft);
+    void pageSetup(std::vector<Slot> &s, SoftList &soft);
     void repaintDynamic();
     void saveUi();
     void loadUi();
@@ -1625,11 +1631,12 @@ void T0x1cPanel::paramReset(const juce::String &id)
 }
 
 /* ---- the pages: what the twelve encoders and ten soft keys do ---- */
-void T0x1cPanel::rebuild()
+/* ---- the pages: what the twelve encoders and ten soft keys do (one function each: smaller for the compiler) ---- */
+void T0x1cPanel::pageTrack(std::vector<Slot> &s, SoftList &soft)
 {
+
     Track &tr = trk();
     const int t = ti();
-    std::vector<Slot> s(12);
     auto P = [&](const juce::String &label, const char *what) {
         Slot x;
         juce::String id = T0x1cProcessor::tid(t, what);
@@ -1687,9 +1694,7 @@ void T0x1cPanel::rebuild()
         };
     };
 
-    std::vector<std::pair<juce::String, std::function<void()>>> soft;
-    switch (page) {
-    case Page::Track: {
+    (void)soft;
         s[0] = List(
             "MODE", (int)Mode::Count, [this] { return (int)trk().mode; },
             [this](int v) { edit([&](Project &p) { p.tracks[(size_t)ti()].mode = (Mode)v; }); }, [](int v) { return juce::String(modeName((Mode)v)); });
@@ -1753,9 +1758,71 @@ void T0x1cPanel::rebuild()
                      proc.preview = !proc.preview.load();
                      say(proc.preview.load() ? "PREVIEW SOUND ON" : "PREVIEW SOUND OFF: ONLY MIDI OUT");
                  }}};
-        break;
-    }
-    case Page::Step: {
+}
+
+void T0x1cPanel::pageStep(std::vector<Slot> &s, SoftList &soft)
+{
+
+    Track &tr = trk();
+    const int t = ti();
+    auto P = [&](const juce::String &label, const char *what) {
+        Slot x;
+        juce::String id = T0x1cProcessor::tid(t, what);
+        x.label = label;
+        x.param = id;
+        x.value = [this, id] { return paramText(id); };
+        x.delta = [this, id](int d) { paramDelta(id, d); };
+        x.reset = [this, id] { paramReset(id); };
+        x.norm = [this, id] { return paramNorm(id); };
+        return x;
+    };
+    auto D = [&](const juce::String &label, std::function<juce::String()> v, std::function<void(int)> d, std::function<void()> r,
+                 std::function<float()> n = nullptr) {
+        Slot x;
+        x.label = label;
+        x.value = std::move(v);
+        x.delta = std::move(d);
+        x.reset = std::move(r);
+        x.norm = n ? std::move(n) : std::function<float()>([] { return -1.0f; });
+        return x;
+    };
+    /* a list value: turning steps through it, a click opens it */
+    auto List = [&](const juce::String &label, int count, std::function<int()> get, std::function<void(int)> setv, std::function<juce::String(int)> name) {
+        Slot x = D(
+            label, [get, name] { return name(get()); }, [get, setv, count](int d) { setv(juce::jlimit(0, count - 1, get() + (d > 0 ? 1 : -1))); },
+            [setv] { setv(0); }, [get, count] { return count > 1 ? get() / (float)(count - 1) : 0.0f; });
+        x.click = [this, count, get, setv, name] {
+            juce::PopupMenu m;
+            for (int k = 0; k < count; k++)
+                m.addItem(k + 1, name(k), true, k == get());
+            m.showMenuAsync(juce::PopupMenu::Options(), [this, setv](int r) {
+                if (r > 0) {
+                    proc.pushUndo();
+                    setv(r - 1);
+                    repaintDynamic();
+                }
+            });
+        };
+        return x;
+    };
+    auto stepVal = [this](std::function<int(const Step &)> get, std::function<juce::String(int)> fmt) {
+        return [this, get, fmt]() -> juce::String {
+            Step *st = firstSel();
+            return st ? fmt(get(*st)) : juce::String("--");
+        };
+    };
+    auto stepD = [this](std::function<void(Step &, int)> f) { return [this, f](int d) { forSel([&](Step &s, int) { f(s, d); }); }; };
+    auto num = [](int v) { return juce::String(v); };
+    auto pct = [](int v) { return juce::String(v) + "%"; };
+    auto sgn = [](int v) { return (v > 0 ? "+" : "") + juce::String(v); };
+    auto stepN = [this](std::function<float(const Step &)> f) {
+        return [this, f]() -> float {
+            Step *st = firstSel();
+            return st ? f(*st) : -1.0f;
+        };
+    };
+
+    (void)soft;
         const Mode m = tr.mode;
         auto noteSlot = D(
             m == Mode::Chord ? "ROOT" : (m == Mode::Drum ? "SOUND" : "NOTE"),
@@ -1879,9 +1946,71 @@ void T0x1cPanel::rebuild()
                  }},
                 {"RESET", [this] { proc.pushUndo(); forSel([](Step &x, int) { bool on = x.on; auto n = x.n; auto nt = x.note; x = Step{}; x.on = on; x.n = n; x.note = nt; }); say("STEP SETTINGS RESET (NOTES KEPT)"); }},
                 {"CLEAR", [this] { proc.pushUndo(); forSel([](Step &x, int) { x = Step{}; }); }}};
-        break;
-    }
-    case Page::Gen: {
+}
+
+void T0x1cPanel::pageGen(std::vector<Slot> &s, SoftList &soft)
+{
+
+    Track &tr = trk();
+    const int t = ti();
+    auto P = [&](const juce::String &label, const char *what) {
+        Slot x;
+        juce::String id = T0x1cProcessor::tid(t, what);
+        x.label = label;
+        x.param = id;
+        x.value = [this, id] { return paramText(id); };
+        x.delta = [this, id](int d) { paramDelta(id, d); };
+        x.reset = [this, id] { paramReset(id); };
+        x.norm = [this, id] { return paramNorm(id); };
+        return x;
+    };
+    auto D = [&](const juce::String &label, std::function<juce::String()> v, std::function<void(int)> d, std::function<void()> r,
+                 std::function<float()> n = nullptr) {
+        Slot x;
+        x.label = label;
+        x.value = std::move(v);
+        x.delta = std::move(d);
+        x.reset = std::move(r);
+        x.norm = n ? std::move(n) : std::function<float()>([] { return -1.0f; });
+        return x;
+    };
+    /* a list value: turning steps through it, a click opens it */
+    auto List = [&](const juce::String &label, int count, std::function<int()> get, std::function<void(int)> setv, std::function<juce::String(int)> name) {
+        Slot x = D(
+            label, [get, name] { return name(get()); }, [get, setv, count](int d) { setv(juce::jlimit(0, count - 1, get() + (d > 0 ? 1 : -1))); },
+            [setv] { setv(0); }, [get, count] { return count > 1 ? get() / (float)(count - 1) : 0.0f; });
+        x.click = [this, count, get, setv, name] {
+            juce::PopupMenu m;
+            for (int k = 0; k < count; k++)
+                m.addItem(k + 1, name(k), true, k == get());
+            m.showMenuAsync(juce::PopupMenu::Options(), [this, setv](int r) {
+                if (r > 0) {
+                    proc.pushUndo();
+                    setv(r - 1);
+                    repaintDynamic();
+                }
+            });
+        };
+        return x;
+    };
+    auto stepVal = [this](std::function<int(const Step &)> get, std::function<juce::String(int)> fmt) {
+        return [this, get, fmt]() -> juce::String {
+            Step *st = firstSel();
+            return st ? fmt(get(*st)) : juce::String("--");
+        };
+    };
+    auto stepD = [this](std::function<void(Step &, int)> f) { return [this, f](int d) { forSel([&](Step &s, int) { f(s, d); }); }; };
+    auto num = [](int v) { return juce::String(v); };
+    auto pct = [](int v) { return juce::String(v) + "%"; };
+    auto sgn = [](int v) { return (v > 0 ? "+" : "") + juce::String(v); };
+    auto stepN = [this](std::function<float(const Step &)> f) {
+        return [this, f]() -> float {
+            Step *st = firstSel();
+            return st ? f(*st) : -1.0f;
+        };
+    };
+
+    (void)soft;
         auto G = [&](const juce::String &label, int *v, int lo, int hi, std::function<juce::String(int)> f = nullptr) {
             return D(label, [v, f] { return f ? f(*v) : juce::String(*v); }, [this, v, lo, hi](int d) { *v = juce::jlimit(lo, hi, *v + d); repaintDynamic(); },
                      nullptr, [v, lo, hi] { return (*v - lo) / (float)(hi - lo); });
@@ -1931,9 +2060,71 @@ void T0x1cPanel::rebuild()
                 {"REVERSE", act([this](Project &p) { gen::reverse(p, ti(), laneNow()); }, "REVERSED")},
                 {"x2 LEN", act([this](Project &p) { gen::doubleLength(p, ti()); }, "DOUBLED")},
                 {"/2 LEN", act([this](Project &p) { gen::halfLength(p, ti()); }, "HALVED")}};
-        break;
-    }
-    case Page::Mod: {
+}
+
+void T0x1cPanel::pageMod(std::vector<Slot> &s, SoftList &soft)
+{
+
+    Track &tr = trk();
+    const int t = ti();
+    auto P = [&](const juce::String &label, const char *what) {
+        Slot x;
+        juce::String id = T0x1cProcessor::tid(t, what);
+        x.label = label;
+        x.param = id;
+        x.value = [this, id] { return paramText(id); };
+        x.delta = [this, id](int d) { paramDelta(id, d); };
+        x.reset = [this, id] { paramReset(id); };
+        x.norm = [this, id] { return paramNorm(id); };
+        return x;
+    };
+    auto D = [&](const juce::String &label, std::function<juce::String()> v, std::function<void(int)> d, std::function<void()> r,
+                 std::function<float()> n = nullptr) {
+        Slot x;
+        x.label = label;
+        x.value = std::move(v);
+        x.delta = std::move(d);
+        x.reset = std::move(r);
+        x.norm = n ? std::move(n) : std::function<float()>([] { return -1.0f; });
+        return x;
+    };
+    /* a list value: turning steps through it, a click opens it */
+    auto List = [&](const juce::String &label, int count, std::function<int()> get, std::function<void(int)> setv, std::function<juce::String(int)> name) {
+        Slot x = D(
+            label, [get, name] { return name(get()); }, [get, setv, count](int d) { setv(juce::jlimit(0, count - 1, get() + (d > 0 ? 1 : -1))); },
+            [setv] { setv(0); }, [get, count] { return count > 1 ? get() / (float)(count - 1) : 0.0f; });
+        x.click = [this, count, get, setv, name] {
+            juce::PopupMenu m;
+            for (int k = 0; k < count; k++)
+                m.addItem(k + 1, name(k), true, k == get());
+            m.showMenuAsync(juce::PopupMenu::Options(), [this, setv](int r) {
+                if (r > 0) {
+                    proc.pushUndo();
+                    setv(r - 1);
+                    repaintDynamic();
+                }
+            });
+        };
+        return x;
+    };
+    auto stepVal = [this](std::function<int(const Step &)> get, std::function<juce::String(int)> fmt) {
+        return [this, get, fmt]() -> juce::String {
+            Step *st = firstSel();
+            return st ? fmt(get(*st)) : juce::String("--");
+        };
+    };
+    auto stepD = [this](std::function<void(Step &, int)> f) { return [this, f](int d) { forSel([&](Step &s, int) { f(s, d); }); }; };
+    auto num = [](int v) { return juce::String(v); };
+    auto pct = [](int v) { return juce::String(v) + "%"; };
+    auto sgn = [](int v) { return (v > 0 ? "+" : "") + juce::String(v); };
+    auto stepN = [this](std::function<float(const Step &)> f) {
+        return [this, f]() -> float {
+            Step *st = firstSel();
+            return st ? f(*st) : -1.0f;
+        };
+    };
+
+    (void)soft;
         auto ccName = [](int v) { return v == 0 ? juce::String("OFF") : v == 128 ? juce::String("BEND") : v == 129 ? juce::String("AFTERT") : "CC " + juce::String(v); };
         for (int k = 0; k < kModLanes; k++)
             s[(size_t)k] = D(
@@ -1998,9 +2189,71 @@ void T0x1cPanel::rebuild()
                      const int lane = laneNow();
                      edit([&](Project &p) { for (auto &x : p.tracks[(size_t)ti()].pat().lanes[(size_t)lane].steps) x.mod[(size_t)modLane] = -1; });
                  }}};
-        break;
-    }
-    case Page::Setup: {
+}
+
+void T0x1cPanel::pageSetup(std::vector<Slot> &s, SoftList &soft)
+{
+
+    Track &tr = trk();
+    const int t = ti();
+    auto P = [&](const juce::String &label, const char *what) {
+        Slot x;
+        juce::String id = T0x1cProcessor::tid(t, what);
+        x.label = label;
+        x.param = id;
+        x.value = [this, id] { return paramText(id); };
+        x.delta = [this, id](int d) { paramDelta(id, d); };
+        x.reset = [this, id] { paramReset(id); };
+        x.norm = [this, id] { return paramNorm(id); };
+        return x;
+    };
+    auto D = [&](const juce::String &label, std::function<juce::String()> v, std::function<void(int)> d, std::function<void()> r,
+                 std::function<float()> n = nullptr) {
+        Slot x;
+        x.label = label;
+        x.value = std::move(v);
+        x.delta = std::move(d);
+        x.reset = std::move(r);
+        x.norm = n ? std::move(n) : std::function<float()>([] { return -1.0f; });
+        return x;
+    };
+    /* a list value: turning steps through it, a click opens it */
+    auto List = [&](const juce::String &label, int count, std::function<int()> get, std::function<void(int)> setv, std::function<juce::String(int)> name) {
+        Slot x = D(
+            label, [get, name] { return name(get()); }, [get, setv, count](int d) { setv(juce::jlimit(0, count - 1, get() + (d > 0 ? 1 : -1))); },
+            [setv] { setv(0); }, [get, count] { return count > 1 ? get() / (float)(count - 1) : 0.0f; });
+        x.click = [this, count, get, setv, name] {
+            juce::PopupMenu m;
+            for (int k = 0; k < count; k++)
+                m.addItem(k + 1, name(k), true, k == get());
+            m.showMenuAsync(juce::PopupMenu::Options(), [this, setv](int r) {
+                if (r > 0) {
+                    proc.pushUndo();
+                    setv(r - 1);
+                    repaintDynamic();
+                }
+            });
+        };
+        return x;
+    };
+    auto stepVal = [this](std::function<int(const Step &)> get, std::function<juce::String(int)> fmt) {
+        return [this, get, fmt]() -> juce::String {
+            Step *st = firstSel();
+            return st ? fmt(get(*st)) : juce::String("--");
+        };
+    };
+    auto stepD = [this](std::function<void(Step &, int)> f) { return [this, f](int d) { forSel([&](Step &s, int) { f(s, d); }); }; };
+    auto num = [](int v) { return juce::String(v); };
+    auto pct = [](int v) { return juce::String(v) + "%"; };
+    auto sgn = [](int v) { return (v > 0 ? "+" : "") + juce::String(v); };
+    auto stepN = [this](std::function<float(const Step &)> f) {
+        return [this, f]() -> float {
+            Step *st = firstSel();
+            return st ? f(*st) : -1.0f;
+        };
+    };
+
+    (void)soft;
         static const char *roots[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         s[0] = List(
             "KEY", 12, [this] { return (int)proc.project().root; }, [this](int v) { proc.setKey(v, proc.project().scale); },
@@ -2057,8 +2310,18 @@ void T0x1cPanel::rebuild()
                      proc.panic = true;
                      say("ALL NOTES OFF (EVERY CHANNEL)");
                  }}};
-        break;
-    }
+}
+
+void T0x1cPanel::rebuild()
+{
+    std::vector<Slot> s(12);
+    SoftList soft;
+    switch (page) {
+    case Page::Track: pageTrack(s, soft); break;
+    case Page::Step: pageStep(s, soft); break;
+    case Page::Gen: pageGen(s, soft); break;
+    case Page::Mod: pageMod(s, soft); break;
+    case Page::Setup: pageSetup(s, soft); break;
     }
     for (int i = 0; i < 12; i++) {
         encs[(size_t)i]->set(s[(size_t)i]);
