@@ -50,8 +50,8 @@ With the DAW stopped, PLAY runs T0X1C on its own at the DAW's tempo.
   - **GEN:** Euclid, random melody, mutate, drums, chord progression, shift, reverse, double, half; STOCH settings.
   - **MOD:** the four mod lanes (CC, pitch bend, aftertouch) and the LFO.
   - **SETUP:** key and scale, scene quantize, tempo (standalone), FLOW effect, KEYS, preview voice, BR41NROD device, seed, preview, thru, clock out.
-  Drag or turn the wheel (shift: fine), double-click resets, click a value with a ▾ for its list.
-  **Right-click** an automatable encoder (rate, swing, humanize, transpose, octave, gate %, velocity %):
+  Drag or turn the wheel (shift: fine), double-click resets, click an encoder with a ▾ for its list.
+  **Right-click** an automatable encoder (the small square in the track's colour: rate, swing, humanize, transpose, octave, gate %, velocity %):
   your DAW's menu for it, with MIDI learn and automation.
 - **PERFORM:** **FILL** (hold), **FLOW** (click: on/off, hold: while held), **REC**, **CAPTURE**.
 - **STEPS / PATTERNS / SCENES / EDIT:** which 16 steps the grid shows (shift: the pattern that long), the
@@ -139,5 +139,5 @@ tools/   the editor's picture and the self test
 
 ## License
 
-MPL-2.0. Fonts: Fira Sans and Anonymous Pro (SIL Open Font License, see `fonts/`).
+MPL-2.0. Font: Barlow Condensed (SIL Open Font License, see `fonts/`).
 T0X1C is not affiliated with OXI Instruments; "OXI One" is their trademark.

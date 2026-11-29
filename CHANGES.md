@@ -15,5 +15,5 @@ The first T0X1C: a performance step sequencer in the spirit of the OXI One MKII,
 - GEN: Euclid, random melodies in key, mutate, drum patterns, chord progressions, shift, reverse, double, half.
 - Made for the DAW: drag a pattern (or all tracks) straight onto a DAW track as a MIDI clip. REC records what you play (live or step by step), CAPTURE turns what you just played into a pattern. Scenes switch from automation or from notes on channel 16. Probability and STOCH play the same on every playback: what you hear is what you bounce. A built-in preview sound, so it plays the moment it is loaded. Undo and redo.
 - BR41NROD link: tracks play your BR41NROD devices by name. MIDI clock out in the standalone.
-- The look: an aluminium slab with silicone pads, knurled encoders and an OLED; section zoom (click a section's name), the window size is kept, right-click an automatable encoder for MIDI learn.
+- The look: flat and black, colour blocks framed by rounded elbows, tall condensed type; every track has its own colour, from its block to its pads and the encoders' bars. Section zoom (click a section's name), the window size is kept, right-click an automatable encoder (the small square) for MIDI learn.
 - 7 factory projects. VST3 for Windows, the Mac and Linux, AU, LV2, the standalone app on the Mac and Linux.

@@ -16,6 +16,11 @@ on:
 permissions:
   contents: write
 
+# (a newer push to a pull request stops the older run)
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   LINUX_DEPS: >-
     libasound2-dev libjack-jackd2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev

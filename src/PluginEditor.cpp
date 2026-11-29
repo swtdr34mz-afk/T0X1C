@@ -194,6 +194,7 @@ public:
     std::function<void(const juce::ModifierKeys &)> click;
     std::function<void()> press, release;   /* (momentary keys: FILL) */
     float fontH = 15.0f;
+    float radius = 8.0f;
     float lastOn = -1;
     bool lastBlink = false;
     void poll()
@@ -208,10 +209,10 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        float o = on ? on() : 0.0f;
-        bool b = blink && blink();
-        bool bl = b && (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
-        look::drawKey(g, getLocalBounds().toFloat().reduced(3.0f, 4.0f), text, panel.fonts, led, b ? (bl ? 1.0f : 0.25f) : o, seed, down, fontH);
+        float state = on ? on() : -1.0f;
+        if (blink && blink())
+            state = (juce::Time::getMillisecondCounter() / 250) % 2 == 0 ? 1.0f : 0.0f;
+        look::key(g, getLocalBounds().toFloat().reduced(3.0f), text, panel.fonts, led, state, down, fontH * 1.3f, radius);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -251,31 +252,43 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        auto r = getLocalBounds().toFloat();
-        auto knob = r.removeFromTop(r.getHeight() - 44.0f).reduced(8.0f, 2.0f);
+        auto r = getLocalBounds().toFloat().reduced(5.0f);
         const bool live = (bool)slot.delta;
-        float v = live && slot.norm ? slot.norm() : -1.0f;
-        /* (the drawing's angle: 0 = to the right, clockwise; the LED ring runs from 7 to 5 o'clock) */
-        float drawAng = v >= 0 ? (juce::MathConstants<float>::pi * 0.75f + v * juce::MathConstants<float>::pi * 1.5f) : spin;
-        look::drawEncoder(g, knob, live ? v : -1.0f, drawAng, seed, hover && live);
-        auto lab = r.removeFromTop(20.0f);
-        look::engraved(g, slot.label, lab, panel.fonts.label(15.0f), juce::Justification::centred, live ? col::legend : col::legendDim);
-        auto val = r.reduced(6.0f, 2.0f);
-        g.setColour(col::oledBg);
-        g.fillRoundedRectangle(val, 4.0f);
-        g.setColour(juce::Colours::black);
-        g.drawRoundedRectangle(val, 4.0f, 1.0f);
-        if (live && slot.value) {
-            g.setFont(panel.fonts.lcd(17.0f));
-            g.setColour(col::oled);
-            g.drawFittedText(slot.value(), val.toNearestInt().reduced(3, 0), juce::Justification::centred, 1, 0.75f);
+        look::block(g, r, live ? col::tile : col::offDeep, 10.0f);
+        if (!live)
+            return;
+        const juce::Colour c = look::track(panel.ti());
+        if (hover) {
+            g.setColour(c.withAlpha(0.7f));
+            g.drawRoundedRectangle(r.reduced(0.75f), 10.0f, 1.5f);
         }
-        if (slot.click && live) {
+        auto in = r.reduced(12.0f, 9.0f);
+        auto top = in.removeFromTop(22.0f);
+        g.setFont(panel.fonts.label(19.0f));
+        g.setColour(col::textDim);
+        g.drawFittedText(slot.label, top.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        float mx = top.getRight();
+        if (slot.click) {   /* (a list: a small triangle, top right) */
             juce::Path tri;
-            tri.addTriangle(val.getRight() - 12, val.getCentreY() - 2, val.getRight() - 6, val.getCentreY() - 2, val.getRight() - 9, val.getCentreY() + 2);
-            g.setColour(col::oledDim);
+            tri.addTriangle(mx - 12, top.getCentreY() - 3, mx, top.getCentreY() - 3, mx - 6, top.getCentreY() + 4);
+            g.setColour(col::textDim);
             g.fillPath(tri);
+            mx -= 20;
         }
+        if (slot.param.isNotEmpty()) {   /* (automatable: a small square in the track's colour) */
+            g.setColour(c);
+            g.fillRect(R(mx - 8, top.getCentreY() - 4, 8, 8));
+        }
+        auto bar = in.removeFromBottom(5.0f);
+        if (slot.value) {
+            g.setFont(panel.fonts.heavy(40.0f));
+            g.setColour(col::text);
+            g.drawFittedText(slot.value(), in.toNearestInt(), juce::Justification::bottomRight, 1, 0.6f);
+        }
+        look::block(g, bar, col::rule, 2.5f);
+        float v = slot.norm ? slot.norm() : -1.0f;
+        if (v >= 0)
+            look::block(g, bar.withWidth(juce::jmax(5.0f, bar.getWidth() * v)), c, 2.5f);
     }
     void mouseEnter(const juce::MouseEvent &) override
     {
@@ -381,61 +394,33 @@ public:
     void paint(juce::Graphics &g) override
     {
         Track &tr = panel.proc.project().tracks[(size_t)track];
-        auto r = getLocalBounds().toFloat().reduced(4.0f, 3.0f);
+        auto r = getLocalBounds().toFloat().reduced(0.0f, 3.0f);
         const bool selected = panel.ti() == track;
-        look::Rng rr((uint32_t)track * 31u + 5u);
-        g.setColour(juce::Colours::black.withAlpha(0.7f));
-        g.fillRoundedRectangle(r.translated(0, 2.5f), 7.0f);
-        juce::Colour k = juce::Colour(0xff222527).brighter(rr.range(-0.04f, 0.04f) + (selected ? 0.12f : 0.0f));
-        juce::ColourGradient kg(k.brighter(0.2f), r.getX(), r.getY(), k.darker(0.4f), r.getX(), r.getBottom(), false);
-        g.setGradientFill(kg);
-        g.fillRoundedRectangle(r, 7.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.7f));
-        g.drawRoundedRectangle(r, 7.0f, 1.0f);
-        /* the LED: selected (bright), playing notes (flash) */
-        auto ledR = R(r.getX() + 9, r.getY() + 10, 6, r.getHeight() - 20);
+        const juce::Colour c = tr.mute ? col::steel.withMultipliedBrightness(0.6f) : look::track(track);
+        look::block(g, r, selected ? c : look::dim(c), 6.0f);
+        /* a note played: the small square top left lights */
         float fl = panel.flashLevel[(size_t)track];
-        juce::Colour lc = tr.mute ? col::red : col::toxic;
-        float L = selected ? 1.0f : juce::jmax(0.12f, fl);
-        g.setColour(lc.withAlpha(0.25f + 0.75f * L));
-        g.fillRoundedRectangle(ledR, 2.0f);
-        if (L > 0.2f)
-            look::glow(g, ledR.expanded(5, 2), lc, L);
-        if (fl > 0.05f && selected) {
-            g.setColour(col::toxicHot.withAlpha(fl));
-            g.fillRoundedRectangle(ledR.reduced(1.0f, 4.0f), 2.0f);
-        }
-        auto t = r.reduced(24.0f, 6.0f);
-        auto top = t.removeFromTop(t.getHeight() * 0.55f);
-        g.setFont(panel.fonts.heavy(24.0f));
-        g.setColour(selected ? col::white : col::legend);
-        g.drawText(juce::String(track + 1), top.removeFromLeft(24.0f), juce::Justification::centredLeft);
-        g.setFont(panel.fonts.label(17.0f));
-        g.setColour(tr.mute ? col::legendDim : (selected ? col::white : col::legend));
-        g.drawFittedText(juce::String(tr.name), top.withTrimmedRight(58).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-        g.setFont(panel.fonts.text(14.0f));
-        g.setColour(col::legendDim);
+        g.setColour(col::ink.withAlpha(0.35f + 0.65f * fl));
+        g.fillRect(R(r.getX() + 10, r.getY() + 9, 9, 9));
+        g.setFont(panel.fonts.heavy(44.0f));
+        g.setColour(col::ink);
+        g.drawText(juce::String(track + 1).paddedLeft('0', 2), R(r.getX() + 24, r.getY(), 60, r.getHeight()).reduced(0, 4), juce::Justification::centredLeft);
+        look::tag(g, juce::String(tr.name), r.withTrimmedLeft(155), panel.fonts.label(25.0f), col::ink);
         juce::String sub = juce::String(modeName(tr.mode)) + "  CH " + juce::String(tr.channel);
         if (!tr.device.empty())
             sub = juce::String(modeName(tr.mode)) + "  " + juce::String(tr.device);
         if (tr.follow >= 0)
             sub += "  > T" + juce::String(tr.follow + 1);
-        g.drawFittedText(sub, t.withTrimmedRight(58).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-        /* M and S */
-        auto ms = mBox(), ss = sBox();
-        auto mini = [&](R b, const char *s, bool on, juce::Colour c) {
-            g.setColour(on ? c.withAlpha(0.9f) : juce::Colour(0xff15171a));
+        look::tag(g, sub, r.withTrimmedLeft(155), panel.fonts.text(17.0f), col::ink.withAlpha(0.65f), juce::Justification::topRight);
+        auto mini = [&](R b, const char *s, bool on, juce::Colour onC) {
+            g.setColour(on ? col::ink : col::ink.withAlpha(0.18f));
             g.fillRoundedRectangle(b, 4.0f);
-            if (on)
-                look::glow(g, b, c, 0.6f);
-            g.setColour(juce::Colours::black);
-            g.drawRoundedRectangle(b, 4.0f, 1.0f);
-            g.setFont(panel.fonts.label(14.0f));
-            g.setColour(on ? juce::Colours::black : col::legendDim);
+            g.setFont(panel.fonts.label(17.0f));
+            g.setColour(on ? onC : col::ink);
             g.drawText(s, b, juce::Justification::centred);
         };
-        mini(ms, "M", tr.mute, col::red);
-        mini(ss, "S", tr.solo, col::amber);
+        mini(mBox(), "M", tr.mute, col::red);
+        mini(sBox(), "S", tr.solo, col::sand);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -472,8 +457,8 @@ public:
 private:
     T0x1cPanel &panel;
     int track;
-    R mBox() const { return R((float)getWidth() - 62, (float)getHeight() * 0.5f - 13, 26, 26); }
-    R sBox() const { return R((float)getWidth() - 32, (float)getHeight() * 0.5f - 13, 26, 26); }
+    R mBox() const { return R(88, (float)getHeight() - 33, 28, 24); }
+    R sBox() const { return R(120, (float)getHeight() - 33, 28, 24); }
 };
 
 /* ============================================================================ the display === */
@@ -484,66 +469,61 @@ public:
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour(juce::Colour(0xff050605));
-        g.fillRoundedRectangle(r, 8.0f);
-        auto s = r.reduced(16.0f, 12.0f);
         Track &tr = panel.trk();
         const int t = panel.ti();
+        const juce::Colour c = look::track(t);
         auto &fo = panel.fonts;
-        auto text = [&](const juce::String &str, R b, float h, juce::Colour c, juce::Justification j = juce::Justification::centredLeft) {
-            g.setFont(fo.lcd(h));
-            g.setColour(c.withAlpha(0.25f));
-            g.drawText(str, b.translated(0.6f, 0.6f), j, false);
-            g.setColour(c);
+        /* the track's colour down the left edge */
+        look::block(g, r.removeFromLeft(10.0f), c, 5.0f);
+        auto s = r.withTrimmedLeft(18.0f).reduced(0, 4.0f);
+        auto text = [&](const juce::String &str, R b, const juce::Font &f, juce::Colour col_, juce::Justification j = juce::Justification::centredLeft) {
+            g.setFont(f);
+            g.setColour(col_);
             g.drawText(str, b, j, false);
         };
         /* the top line: the track */
-        auto top = s.removeFromTop(28.0f);
+        auto top = s.removeFromTop(40.0f);
         juce::String pt = "P" + juce::String(tr.pattern + 1);
         int q = panel.proc.engine.pendingPattern(t);
         if (q >= 0)
-            pt += ">" + juce::String(q + 1);
-        text("T" + juce::String(t + 1) + " " + juce::String(tr.name).toUpperCase(), top.removeFromLeft(300), 24.0f, col::white);
-        text(juce::String(modeName(tr.mode)) + "  CH" + juce::String(tr.channel) + "  " + pt + "  " + rateName(tr.rate) + "  LEN " +
-                 juce::String(tr.pat().length),
-             top, 20.0f, col::oled, juce::Justification::centredRight);
-        s.removeFromTop(6.0f);
-        g.setColour(col::oledDim.withAlpha(0.6f));
-        g.fillRect(s.removeFromTop(1.0f));
+            pt += " > " + juce::String(q + 1);
+        text(juce::String(t + 1).paddedLeft('0', 2) + "  " + juce::String(tr.name).toUpperCase(), top.removeFromLeft(380), fo.heavy(40.0f), col::text);
+        text(juce::String(modeName(tr.mode)) + "   CH " + juce::String(tr.channel) + "   " + pt + "   " + rateName(tr.rate) + "   LEN " + juce::String(tr.pat().length),
+             top, fo.label(24.0f), c, juce::Justification::centredRight);
+        s.removeFromTop(4.0f);
+        g.setColour(col::rule);
+        g.fillRect(s.removeFromTop(2.0f));
         s.removeFromTop(8.0f);
 
-        /* the bottom line: a message, or what the page and view are */
-        auto bottom = s.removeFromBottom(24.0f);
+        /* the bottom line: a message, or the key, scene, REC, FILL, FLOW and where the song is */
+        auto bottom = s.removeFromBottom(26.0f);
         const double now = juce::Time::getMillisecondCounterHiRes();
-        juce::String info;
         if (panel.msg.isNotEmpty() && now < panel.msgUntil)
-            text(panel.msg, bottom, 18.0f, col::amber);
+            text(panel.msg, bottom, fo.label(22.0f), col::sand);
         else {
             auto &pj = panel.proc.project();
-            info = juce::String(scaleName(pj.scale)) + " " + juce::String(noteName(pj.root + 60)).dropLastCharacters(1) + "   ";
+            juce::String info = juce::String(noteName(pj.root + 60)).dropLastCharacters(1) + " " + juce::String(scaleName(pj.scale)) + "     ";
             int sc = panel.proc.engine.currentScene();
             if (sc >= 0)
-                info += "SCENE " + juce::String(sc + 1) + "   ";
+                info += "SCENE " + juce::String(sc + 1) + "     ";
             if (panel.proc.rec.load())
-                info += panel.proc.playing.load() ? "REC (LIVE)   " : "STEP REC: STEP " + juce::String(panel.proc.recCursor.load() + 1) + "   ";
+                info += panel.proc.playing.load() ? "REC LIVE     " : "STEP REC  " + juce::String(panel.proc.recCursor.load() + 1) + "     ";
             if (panel.proc.engine.fill)
-                info += "FILL   ";
+                info += "FILL     ";
             if (panel.proc.engine.flow)
-                info += "FLOW: " + juce::String(flowName(tr.flow)) + "   ";
-            text(info, bottom, 18.0f, col::oledDim);
+                info += "FLOW " + juce::String(flowName(tr.flow)) + "     ";
+            text(info, bottom, fo.label(22.0f), col::textDim);
             const double ppq = panel.proc.ppqNow.load();
             const double bpb = panel.proc.engine.beatsPerBar;
             juce::String pos = panel.proc.playing.load() ? juce::String((int)std::floor(ppq / bpb) + 1) + "." + juce::String((int)std::fmod(ppq, bpb) + 1)
                                                          : juce::String("STOP");
-            text(pos + "  " + juce::String(panel.proc.bpmNow.load(), 1) + " BPM", bottom, 18.0f, col::oledDim, juce::Justification::centredRight);
+            text(pos + "     " + juce::String(panel.proc.bpmNow.load(), 1) + " BPM", bottom, fo.label(22.0f), col::text, juce::Justification::centredRight);
         }
         s.removeFromBottom(6.0f);
-        /* the middle: the step (STEP) or the playheads of all tracks */
         if (panel.page == Page::Step && panel.view != View::Perf)
             stepInfo(g, s);
         else
             overview(g, s);
-        look::drawGlass(g, r);
     }
 
 private:
@@ -553,10 +533,11 @@ private:
         auto &fo = panel.fonts;
         const int i = panel.firstSelIndex();
         Track &tr = panel.trk();
+        const juce::Colour c = look::track(panel.ti());
         if (i < 0) {
-            g.setFont(fo.lcd(22.0f));
-            g.setColour(col::oledDim);
-            g.drawText("TAP A STEP ON THE GRID TO EDIT IT", s, juce::Justification::centred);
+            g.setFont(fo.label(28.0f));
+            g.setColour(col::textDim);
+            g.drawText("TAP A STEP ON THE GRID TO EDIT IT", s, juce::Justification::centredLeft);
             return;
         }
         const Step &st = tr.pat().lanes[(size_t)panel.laneNow()].steps[(size_t)i];
@@ -568,44 +549,43 @@ private:
         int cnt = st.on ? panel.proc.engine.stepNotes(panel.ti(), panel.laneNow(), i, 0, notes) : 0;
         juce::String ns;
         if (tr.mode == Mode::Stoch)
-            ns = "STOCH: NOTES FROM THE WEIGHTS";
+            ns = "NOTES FROM THE WEIGHTS";
         else if (!st.on)
             ns = "OFF";
         else if (tr.mode == Mode::Drum)
             ns = "ON";
         else {
             for (int k = 0; k < cnt && k < 6; k++)
-                ns += juce::String(noteName(notes[k])) + " ";
+                ns += juce::String(noteName(notes[k])) + "  ";
             if (tr.mode == Mode::Chord || (tr.mode == Mode::Poly && cnt >= 2))
-                ns += " (" + juce::String(chordLabel(notes, cnt)) + ")";
+                ns += "(" + juce::String(chordLabel(notes, cnt)) + ")";
         }
-        auto row = s.removeFromTop(40.0f);
-        g.setFont(fo.lcd(30.0f));
-        g.setColour(col::white);
-        g.drawText(head, row.removeFromLeft(300), juce::Justification::centredLeft);
-        g.setColour(col::oled);
+        auto row = s.removeFromTop(44.0f);
+        g.setFont(fo.heavy(44.0f));
+        g.setColour(col::text);
+        g.drawText(head, row.removeFromLeft(320), juce::Justification::centredLeft);
+        g.setColour(c);
         g.drawFittedText(ns, row.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
-        s.removeFromTop(8.0f);
-        juce::String a = "VEL " + juce::String(st.vel) + "   GATE " + juce::String(st.gate) + "%   PROB " + juce::String(st.prob) + "%   " +
-                         condName(st.cond);
+        s.removeFromTop(4.0f);
+        juce::String a = "VEL " + juce::String(st.vel) + "     GATE " + juce::String(st.gate) + "%     PROB " + juce::String(st.prob) + "%     " + condName(st.cond);
         juce::String b;
         if (st.ratchet > 1)
-            b += "RATCH x" + juce::String(st.ratchet) + "   ";
+            b += "RATCH x" + juce::String(st.ratchet) + "     ";
         if (st.accum != 0)
-            b += "ACCUM " + juce::String(st.accum > 0 ? "+" : "") + juce::String(st.accum) + "/" + juce::String(st.accumRange) + "   ";
+            b += "ACCUM " + juce::String(st.accum > 0 ? "+" : "") + juce::String(st.accum) + " / " + juce::String(st.accumRange) + "     ";
         if (st.micro != 0)
-            b += "MICRO " + juce::String(st.micro) + "%   ";
+            b += "MICRO " + juce::String(st.micro) + "%     ";
         if (tr.mode == Mode::Chord)
-            b += juce::String(chordName(st.chord)) + " INV" + juce::String(st.inversion) + "   ";
-        g.setFont(fo.lcd(21.0f));
-        g.setColour(col::oled);
+            b += juce::String(chordName(st.chord)) + "  INV " + juce::String(st.inversion) + "     ";
+        g.setFont(fo.label(25.0f));
+        g.setColour(col::text);
         g.drawText(a, s.removeFromTop(28.0f), juce::Justification::centredLeft);
-        g.setColour(col::oledDim.brighter(0.4f));
+        g.setColour(col::textDim);
         g.drawText(b, s.removeFromTop(28.0f), juce::Justification::centredLeft);
     }
     void overview(juce::Graphics &g, R s)
     {
-        /* every track a line: its steps as ticks, the playhead bright */
+        /* every track a line of its steps, in its colour; the playhead white */
         auto &pj = panel.proc.project();
         const float rh = s.getHeight() / kTracks;
         int longest = 16;
@@ -614,24 +594,20 @@ private:
         for (int t = 0; t < kTracks; t++) {
             auto row = R(s.getX(), s.getY() + t * rh, s.getWidth(), rh);
             const Track &tr = pj.tracks[(size_t)t];
-            g.setFont(panel.fonts.lcd(juce::jmin(15.0f, rh)));
-            g.setColour(t == panel.ti() ? col::white : (tr.mute ? col::oledDim.withAlpha(0.5f) : col::oledDim));
-            g.drawText(juce::String(t + 1), row.removeFromLeft(18), juce::Justification::centredLeft);
+            const juce::Colour c = tr.mute ? col::steel.withMultipliedBrightness(0.5f) : look::track(t);
+            g.setFont(panel.fonts.label(juce::jmin(17.0f, rh + 2)));
+            g.setColour(t == panel.ti() ? col::text : col::textDim);
+            g.drawText(juce::String(t + 1), row.removeFromLeft(22), juce::Justification::centredLeft);
             const int L = tr.pat().length;
             const float w = row.getWidth() / longest;
             const int ph = panel.proc.playStep[(size_t)t].load();
             for (int i = 0; i < L; i++) {
-                bool on = false;
+                bool on = tr.mode == Mode::Stoch;
                 for (int l = 0; l < (tr.mode == Mode::Drum ? kLanes : 1) && !on; l++)
                     on = tr.pat().lanes[(size_t)l].steps[(size_t)i].on;
-                if (tr.mode == Mode::Stoch)
-                    on = true;
-                auto b = R(row.getX() + i * w + 1, row.getY() + rh * 0.25f, w - 2, rh * 0.5f);
-                juce::Colour c = i == ph ? col::amber : (on ? (tr.mute ? col::oledDim : col::oled) : col::oledDim.withAlpha(0.25f));
-                if (tr.mode == Mode::Stoch && i != ph)
-                    c = col::oledDim.withAlpha(0.6f);
-                g.setColour(c);
-                g.fillRect(b);
+                auto b = R(row.getX() + i * w + 1, row.getY() + rh * 0.22f, w - 3, rh * 0.56f);
+                g.setColour(i == ph ? col::text : (on ? (tr.mode == Mode::Stoch ? look::dim(c) : c) : col::rule));
+                g.fillRoundedRectangle(b, 1.5f);
             }
         }
     }
@@ -656,42 +632,33 @@ public:
         const int ph = panel.proc.playStep[(size_t)t].load();
         const auto v = panel.view;
         ScaleMap sc = panel.scale();
-        /* light per pad, then glows, then the pads */
         float light[C][Rw]{};
         juce::Colour colr[C][Rw];
-        float head[C][Rw]{};
         juce::String legend[C][Rw];
-        for (int c = 0; c < C; c++)
-            for (int r = 0; r < Rw; r++)
-                colr[c][r] = col::toxic;
-        for (int c = 0; c < C; c++)
+        for (int c = 0; c < C; c++) {
             above[c] = below[c] = false;
+            for (int r = 0; r < Rw; r++)
+                colr[c][r] = look::track(t);
+        }
         if (v == View::Perf)
             perfLights(light, colr, legend);
         else if (v == View::Notes)
             noteLights(tr, sc, light, colr);
         else
             barLights(tr, light, colr);
-        if (v != View::Perf)
-            for (int c = 0; c < C; c++) {
-                const int i = panel.stepPage * 16 + c;
-                if (i == ph)
-                    for (int r = 0; r < Rw; r++)
-                        head[c][r] = 1.0f;
-            }
-        for (int c = 0; c < C; c++)
-            for (int r = 0; r < Rw; r++)
-                look::glow(g, pad(c, r), colr[c][r], light[c][r] * 0.8f + head[c][r] * 0.15f);
         for (int c = 0; c < C; c++)
             for (int r = 0; r < Rw; r++) {
                 const int i = panel.stepPage * 16 + c;
+                const bool past = v != View::Perf && i >= L;
+                const bool head = v != View::Perf && i == ph;
                 auto b = pad(c, r);
-                look::drawPad(g, b, colr[c][r], light[c][r], head[c][r] * (light[c][r] > 0 ? 0.5f : 0.35f), (uint32_t)(c * 8 + r + 1),
-                              downC == c && downR == r);
-                if (v != View::Perf && i >= L) {
-                    g.setColour(juce::Colours::black.withAlpha(0.55f));
-                    g.fillRoundedRectangle(b, 6.0f);
-                }
+                if (downC == c && downR == r)
+                    b = b.reduced(1.5f);
+                juce::Colour base = past ? col::offDeep : (head ? col::tileHi.brighter(0.18f) : col::off);
+                juce::Colour fill = light[c][r] > 0 ? base.interpolatedWith(colr[c][r], 0.3f + 0.7f * light[c][r]) : base;
+                if (head && light[c][r] > 0)
+                    fill = fill.interpolatedWith(col::text, 0.5f);
+                look::block(g, b, fill, 5.0f);
                 if ((r == 0 && above[c]) || (r == Rw - 1 && below[c])) {
                     juce::Path tri;
                     auto cc = b.getCentre();
@@ -699,16 +666,16 @@ public:
                         tri.addTriangle(cc.x - 7, b.getY() + 13, cc.x + 7, b.getY() + 13, cc.x, b.getY() + 5);
                     else
                         tri.addTriangle(cc.x - 7, b.getBottom() - 13, cc.x + 7, b.getBottom() - 13, cc.x, b.getBottom() - 5);
-                    g.setColour(col::amber);
+                    g.setColour(colr[c][r]);
                     g.fillPath(tri);
                 }
                 if (legend[c][r].isNotEmpty()) {
-                    g.setFont(panel.fonts.label(13.0f));
-                    g.setColour(light[c][r] > 0.5f ? juce::Colours::black.withAlpha(0.8f) : col::legendDim);
-                    g.drawFittedText(legend[c][r], b.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                    g.setFont(panel.fonts.label(18.0f));
+                    g.setColour(light[c][r] > 0.5f ? col::ink : col::textDim);
+                    g.drawFittedText(legend[c][r], b.toNearestInt().reduced(4, 2), juce::Justification::bottomRight, 1, 0.7f);
                 }
             }
-        /* the selected steps: a frame around the column; marks for ratchets, probability, conditions */
+        /* the selected steps: a white frame round the column; small marks for ratchets, probability, conditions */
         if (v != View::Perf) {
             const int lane = panel.laneNow();
             for (int c = 0; c < C; c++) {
@@ -718,21 +685,20 @@ public:
                 const Step &s = tr.pat().lanes[(size_t)lane].steps[(size_t)i];
                 auto colR = R(pad(c, 0).getX() - 2, pad(c, 0).getY() - 2, pad(c, 0).getWidth() + 4, pad(c, Rw - 1).getBottom() - pad(c, 0).getY() + 4);
                 if (panel.sel[(size_t)i]) {
-                    g.setColour(col::white.withAlpha(0.75f));
-                    g.drawRoundedRectangle(colR, 8.0f, 1.6f);
+                    g.setColour(col::text);
+                    g.drawRoundedRectangle(colR, 7.0f, 2.0f);
                 }
                 if (s.on && tr.mode != Mode::Stoch) {
-                    auto mark = R(colR.getX() + 4, colR.getBottom() - 9, colR.getWidth() - 8, 5);
                     if (s.ratchet > 1)
                         for (int k = 0; k < s.ratchet; k++) {
-                            g.setColour(col::amber.withAlpha(0.9f));
-                            g.fillEllipse(mark.getX() + k * 5.0f, mark.getY(), 3.5f, 3.5f);
+                            g.setColour(col::text);
+                            g.fillRect(R(colR.getX() + 6 + k * 5.0f, colR.getBottom() - 9, 3, 3));
                         }
                     if (s.cond != Cond::Always || s.prob < 100) {
                         juce::Path tri;
-                        float x = colR.getRight() - 4, y = colR.getY() + 4;
+                        float x = colR.getRight() - 5, y = colR.getY() + 5;
                         tri.addTriangle(x - 9, y, x, y, x, y + 9);
-                        g.setColour(s.cond != Cond::Always ? col::amber : col::white.withAlpha(0.7f));
+                        g.setColour(s.cond != Cond::Always ? col::sand : col::text.withAlpha(0.8f));
                         g.fillPath(tri);
                     }
                 }
@@ -812,7 +778,7 @@ void Grid::noteLights(Track &tr, const ScaleMap &sc, float (&light)[C][Rw], juce
                 if (lane == panel.selLane && !s.on)
                     light[c][r] = 0.06f;
                 if (tr.pat().lanes[(size_t)lane].mute && s.on)
-                    colr[c][r] = col::red;
+                    colr[c][r] = col::steel;
             }
         }
         return;
@@ -822,7 +788,7 @@ void Grid::noteLights(Track &tr, const ScaleMap &sc, float (&light)[C][Rw], juce
             const int i = panel.stepPage * 16 + c;
             if (i < L && tr.pat().lanes[0].steps[(size_t)i].on) {
                 light[c][0] = 1.0f;
-                colr[c][0] = col::amber;
+                colr[c][0] = col::text;
             }
             if (c < 12)
                 for (int r = 1; r < Rw; r++)
@@ -853,10 +819,8 @@ void Grid::noteLights(Track &tr, const ScaleMap &sc, float (&light)[C][Rw], juce
                         light[c + x][r] = juce::jmax(light[c + x][r], 0.14f);
                 }
             for (int k = 1; k < nt; k++)
-                if (tones[k] == note && light[c][r] < 0.2f) {
-                    light[c][r] = 0.2f;
-                    colr[c][r] = col::toxic.withMultipliedSaturation(0.6f);
-                }
+                if (tones[k] == note && light[c][r] < 0.25f)
+                    light[c][r] = 0.25f;
         }
         /* a note outside the rows: an arrow on the top or bottom pad (see paint) */
         for (int k = 0; k < cnt; k++) {
@@ -890,7 +854,8 @@ void Grid::barLights(Track &tr, float (&light)[C][Rw], juce::Colour (&colr)[C][R
                 bool lit = (x >= mid && lo >= mid - 1e-4f && lo < x) || (x < mid && hi <= mid + 1e-4f && hi > x);
                 if (lit)
                     light[c][r] = on ? 0.9f : 0.25f;
-                colr[c][r] = x >= mid ? col::toxic : col::amber;
+                if (x < mid)
+                    colr[c][r] = col::sand;
             }
             continue;
         }
@@ -900,7 +865,7 @@ void Grid::barLights(Track &tr, float (&light)[C][Rw], juce::Colour (&colr)[C][R
             if (f > 0)
                 light[c][r] = (on ? 0.35f + 0.65f * f : 0.18f * f);
             if (!on)
-                colr[c][r] = col::toxic.withMultipliedSaturation(0.4f);
+                colr[c][r] = col::steel;
         }
     }
 }
@@ -916,7 +881,7 @@ void Grid::perfLights(float (&light)[C][Rw], juce::Colour (&colr)[C][Rw], juce::
         colr[0][r] = col::red;
         legend[0][r] = "M";
         light[1][r] = tr.solo ? 1.0f : 0.0f;
-        colr[1][r] = col::amber;
+        colr[1][r] = col::sand;
         legend[1][r] = "S";
         int q = panel.proc.engine.pendingPattern(r);
         for (int k = 0; k < kPatterns; k++) {
@@ -925,16 +890,16 @@ void Grid::perfLights(float (&light)[C][Rw], juce::Colour (&colr)[C][Rw], juce::
             for (auto &ln : p.lanes)
                 for (int i = 0; i < p.length && !content; i++)
                     content = ln.steps[(size_t)i].on;
-            float L = k == tr.pattern ? 1.0f : (content ? 0.22f : 0.0f);
+            float L = k == tr.pattern ? 1.0f : (content ? 0.3f : 0.0f);
             if (k == q)
                 L = blinkOn ? 1.0f : 0.3f;
             light[2 + k][r] = L;
-            colr[2 + k][r] = k == q ? col::amber : col::toxic;
+            colr[2 + k][r] = look::track(r);
             legend[2 + k][r] = juce::String(k + 1);
         }
         for (int k = 0; k < 6; k++) {
             light[10 + k][r] = tr.transpose == tps[k] ? (tps[k] == 0 ? 0.5f : 1.0f) : 0.0f;
-            colr[10 + k][r] = tps[k] == 0 ? col::white : col::toxic;
+            colr[10 + k][r] = tps[k] == 0 ? col::steel : look::track(r);
             legend[10 + k][r] = tps[k] > 0 ? "+" + juce::String(tps[k]) : juce::String(tps[k]);
         }
     }
@@ -1126,16 +1091,13 @@ public:
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat().reduced(2.0f);
-        g.setColour(col::oledBg);
-        g.fillRoundedRectangle(r, 6.0f);
-        g.setColour(juce::Colour(0xff2a2e2b));
-        g.drawRoundedRectangle(r, 6.0f, 1.2f);
-        g.setFont(panel.fonts.lcd(24.0f));
-        g.setColour(col::oled);
-        g.drawFittedText(panel.proc.projectName().toUpperCase(), r.reduced(14.0f, 0).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        look::block(g, r, col::tile, r.getHeight() * 0.5f);
+        g.setFont(panel.fonts.heavy(32.0f));
+        g.setColour(col::sand);
+        g.drawFittedText(panel.proc.projectName().toUpperCase(), r.reduced(24.0f, 0).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
         juce::Path tri;
-        tri.addTriangle(r.getRight() - 24, r.getCentreY() - 3, r.getRight() - 12, r.getCentreY() - 3, r.getRight() - 18, r.getCentreY() + 4);
-        g.setColour(col::oledDim);
+        tri.addTriangle(r.getRight() - 34, r.getCentreY() - 4, r.getRight() - 20, r.getCentreY() - 4, r.getRight() - 27, r.getCentreY() + 4);
+        g.setColour(col::textDim);
         g.fillPath(tri);
     }
     void mouseDown(const juce::MouseEvent &) override { panel.showPresetMenu(this); }
@@ -1155,31 +1117,15 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        auto r = getLocalBounds().toFloat().reduced(3.0f, 4.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.7f));
-        g.fillRoundedRectangle(r.translated(0, 2.5f), 8.0f);
-        juce::ColourGradient kg(juce::Colour(0xff2f3a1e), r.getX(), r.getY(), juce::Colour(0xff151a0d), r.getX(), r.getBottom(), false);
-        g.setGradientFill(kg);
-        g.fillRoundedRectangle(r, 8.0f);
-        /* the grip ridges */
-        for (int k = 0; k < 6; k++) {
-            float x = r.getX() + 16 + k * 7.0f;
-            g.setColour(juce::Colours::black.withAlpha(0.6f));
-            g.drawLine(x, r.getY() + 14, x, r.getBottom() - 14, 2.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.08f));
-            g.drawLine(x + 1.5f, r.getY() + 14, x + 1.5f, r.getBottom() - 14, 1.0f);
-        }
-        g.setColour(col::toxic.withAlpha(hover ? 0.9f : 0.6f));
-        g.drawRoundedRectangle(r, 8.0f, 1.4f);
-        g.setFont(panel.fonts.heavy(20.0f));
-        g.setColour(col::toxic);
-        auto t = r.withTrimmedLeft(64);
-        g.drawText("DRAG MIDI", t.removeFromTop(t.getHeight() * 0.55f), juce::Justification::bottomLeft);
-        g.setFont(panel.fonts.text(14.0f));
-        g.setColour(col::legend);
-        g.drawText((panel.exportAll ? juce::String("ALL TRACKS") : "T" + juce::String(panel.ti() + 1) + " " + juce::String(panel.trk().name)) + "  /  " +
-                       juce::String(panel.exportBars) + (panel.exportBars == 1 ? " BAR" : " BARS"),
-                   t, juce::Justification::topLeft);
+        auto r = getLocalBounds().toFloat().reduced(3.0f);
+        look::block(g, r, hover ? col::lime.brighter(0.2f) : col::lime, 8.0f);
+        /* three lines: something to take hold of */
+        for (int k = 0; k < 3; k++)
+            look::block(g, R(r.getX() + 14, r.getY() + 16 + k * 9.0f, 34, 4), col::ink, 2.0f);
+        look::tag(g, "DRAG MIDI", r, panel.fonts.heavy(34.0f), col::ink);
+        look::tag(g, (panel.exportAll ? juce::String("ALL TRACKS") : "T" + juce::String(panel.ti() + 1) + " " + juce::String(panel.trk().name)) + "   " +
+                         juce::String(panel.exportBars) + (panel.exportBars == 1 ? " BAR" : " BARS"),
+                  r.withTrimmedLeft(60), panel.fonts.label(18.0f), col::ink.withAlpha(0.7f), juce::Justification::topRight);
     }
     void mouseEnter(const juce::MouseEvent &) override
     {
@@ -1254,10 +1200,10 @@ Key *T0x1cPanel::addKey(R r, const juce::String &text, juce::Colour led, std::fu
 
 T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
 {
-    fonts.semi = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
-    fonts.bold = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
-    fonts.xbold = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
-    fonts.mono = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
+    fonts.semi = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedMedium_ttf, BinaryData::BarlowCondensedMedium_ttfSize);
+    fonts.bold = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
+    fonts.xbold = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize);
+    fonts.mono = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedLight_ttf, BinaryData::BarlowCondensedLight_ttfSize);
     setOpaque(true);
 
     /* the track keys */
@@ -1278,14 +1224,16 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     /* the soft keys (their meaning: the page's) */
     const float sw = place::soft.getWidth() / 10.0f;
     for (int i = 0; i < 10; i++)
-        softKeys.push_back(addKey(R(place::soft.getX() + i * sw, place::soft.getY(), sw, place::soft.getHeight()).expanded(0, 2), "", col::white, nullptr, nullptr, {}, 13.0f));
+        softKeys.push_back(addKey(R(place::soft.getX() + i * sw, place::soft.getY(), sw, place::soft.getHeight()).expanded(0, 2), "", col::sky, nullptr, nullptr, {}, 13.0f));
 
     /* the page tabs */
     static const char *tabNames[] = {"TRACK", "STEP", "GEN", "MOD", "SETUP"};
     const float tw = place::tabs.getWidth() / 5.0f;
     for (int i = 0; i < 5; i++)
-        tabKeys.push_back(addKey(R(place::tabs.getX() + i * tw, place::tabs.getY(), tw, place::tabs.getHeight()).expanded(0, 2), tabNames[i], col::toxic,
+        tabKeys.push_back(addKey(R(place::tabs.getX() + i * tw, place::tabs.getY(), tw, place::tabs.getHeight()).expanded(0, 2), tabNames[i], col::lilac,
                                  [this, i] { return page == (Page)i ? 1.0f : 0.0f; }, [this, i](const juce::ModifierKeys &) { setPage((Page)i); }, {}, 14.0f));
+    for (auto *k : tabKeys)
+        k->radius = 20.0f;
     /* the encoders */
     const float ew = place::encoders.getWidth() / 4.0f, eh = place::encoders.getHeight() / 3.0f;
     for (int i = 0; i < 12; i++) {
@@ -1303,10 +1251,10 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     for (int i = 0; i < 12; i++) {
         R b(place::views.getX() + (i % 4) * vw, place::views.getY() + (i / 4) * vh, vw, vh);
         if (i < 9)
-            viewKeys.push_back(addKey(b, viewNames[i], i == 8 ? col::amber : col::toxic, [this, i] { return view == (View)i ? 1.0f : 0.0f; },
+            viewKeys.push_back(addKey(b, viewNames[i], i == 8 ? col::coral : col::sky, [this, i] { return view == (View)i ? 1.0f : 0.0f; },
                                       [this, i](const juce::ModifierKeys &) { setView((View)i); }, viewTips[i]));
         else if (i == 9)
-            addKey(b, "OCT +", col::white, nullptr, [this](const juce::ModifierKeys &) {
+            addKey(b, "OCT +", col::steel, nullptr, [this](const juce::ModifierKeys &) {
                 edit([&](Project &pj) {
                     auto &t = pj.tracks[(size_t)ti()];
                     t.viewBase = (uint8_t)juce::jlimit(0, 190, t.viewBase + (int)(t.mode == Mode::Stoch ? 1 : ScaleMap(pj.root, pj.scale).size));
@@ -1314,7 +1262,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                 say("ROWS FROM " + juce::String(noteName(scale().note(trk().viewBase))));
             }, "The grid's rows an octave up");
         else if (i == 10)
-            addKey(b, "OCT -", col::white, nullptr, [this](const juce::ModifierKeys &) {
+            addKey(b, "OCT -", col::steel, nullptr, [this](const juce::ModifierKeys &) {
                 edit([&](Project &pj) {
                     auto &t = pj.tracks[(size_t)ti()];
                     t.viewBase = (uint8_t)juce::jlimit(0, 190, t.viewBase - (int)(t.mode == Mode::Stoch ? 1 : ScaleMap(pj.root, pj.scale).size));
@@ -1322,7 +1270,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                 say("ROWS FROM " + juce::String(noteName(scale().note(trk().viewBase))));
             }, "The grid's rows an octave down");
         else
-            addKey(b, "ALL", col::white, [this] { return sel.count() > 1 ? 1.0f : 0.0f; }, [this](const juce::ModifierKeys &) {
+            addKey(b, "ALL", col::steel, [this] { return sel.count() > 1 ? 1.0f : 0.0f; }, [this](const juce::ModifierKeys &) {
                 if (sel.count() == (size_t)pat().length)
                     sel.reset();
                 else {
@@ -1336,11 +1284,11 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
 
     /* PERFORM: FILL (held), FLOW (latched; held: momentary), REC, CAPTURE */
     const R pf = place::perform;
-    auto *fill = addKey(R(pf.getX(), pf.getY(), pf.getWidth() / 2, 100), "FILL", col::amber, [this] { return proc.engine.fill ? 1.0f : 0.0f; }, nullptr,
+    auto *fill = addKey(R(pf.getX(), pf.getY(), pf.getWidth() / 2, 100), "FILL", col::coral, [this] { return proc.engine.fill ? 1.0f : 0.0f; }, nullptr,
                         "Hold: the FILL steps play (and !FILL ones rest)", 20.0f);
     fill->press = [this] { proc.setParam("fill", 1.0f); };
     fill->release = [this] { proc.setParam("fill", 0.0f); };
-    auto *flow = addKey(R(pf.getX() + pf.getWidth() / 2, pf.getY(), pf.getWidth() / 2, 100), "FLOW", col::toxic,
+    auto *flow = addKey(R(pf.getX() + pf.getWidth() / 2, pf.getY(), pf.getWidth() / 2, 100), "FLOW", col::lime,
                         [this] { return proc.engine.flow ? 1.0f : 0.0f; }, nullptr, "FLOW: every track does its FLOW effect (SETUP page). Click: on/off. Hold: while held.", 20.0f);
     flow->press = [this, flow] {
         flowPressed = juce::Time::getMillisecondCounterHiRes();
@@ -1361,7 +1309,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                say(proc.rec.load() ? (proc.playing.load() ? "REC: play, it goes into the track" : "STEP REC: each note goes on the next step") : "REC off");
            },
            "Record what you play into the selected track (running: live, quantized; stopped: step by step)", 20.0f);
-    addKey(R(pf.getX() + pf.getWidth() / 2, pf.getY() + 100, pf.getWidth() / 2, 100), "CAPTURE", col::toxic, nullptr,
+    addKey(R(pf.getX() + pf.getWidth() / 2, pf.getY() + 100, pf.getWidth() / 2, 100), "CAPTURE", col::teal, nullptr,
            [this](const juce::ModifierKeys &) {
                juce::String m;
                proc.capture(m);
@@ -1373,7 +1321,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     const float bw = place::row1.getWidth() / 12.0f;
     for (int i = 0; i < 4; i++)
         pageKeys.push_back(addKey(R(place::row1.getX() + i * bw, place::row1.getY(), bw, place::row1.getHeight()), juce::String(i * 16 + 1) + "-" + juce::String(i * 16 + 16),
-                                  col::white, [this, i] { return stepPage == i ? 1.0f : (i * 16 < pat().length ? 0.15f : 0.0f); },
+                                  col::sand, [this, i] { return stepPage == i ? 1.0f : (i * 16 < pat().length ? 0.15f : 0.0f); },
                                   [this, i](const juce::ModifierKeys &m) {
                                       if (m.isShiftDown()) {
                                           proc.pushUndo();
@@ -1384,7 +1332,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                                   },
                                   "The grid shows these steps (shift: the pattern this long)", 15.0f));
     for (int i = 0; i < kPatterns; i++) {
-        auto *k = addKey(R(place::row1.getX() + (4 + i) * bw, place::row1.getY(), bw, place::row1.getHeight()), "P" + juce::String(i + 1), col::toxic,
+        auto *k = addKey(R(place::row1.getX() + (4 + i) * bw, place::row1.getY(), bw, place::row1.getHeight()), "P" + juce::String(i + 1), col::lime,
                          [this, i] { return trk().pattern == i ? 1.0f : 0.0f; },
                          [this, i](const juce::ModifierKeys &) {
                              proc.queuePattern(ti(), i);
@@ -1396,7 +1344,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     }
     /* row 2: scenes, STORE, COPY, PASTE, CLEAR */
     for (int i = 0; i < kScenes; i++) {
-        auto *k = addKey(R(place::row2.getX() + i * bw, place::row2.getY(), bw, place::row2.getHeight()), "SCENE " + juce::String(i + 1), col::amber,
+        auto *k = addKey(R(place::row2.getX() + i * bw, place::row2.getY(), bw, place::row2.getHeight()), "SCENE " + juce::String(i + 1), col::lilac,
                          [this, i] { return proc.engine.currentScene() == i ? 1.0f : (proc.project().scenes[(size_t)i].used ? 0.2f : 0.0f); },
                          [this, i](const juce::ModifierKeys &m) {
                              if (storeArmed || m.isShiftDown()) {
@@ -1413,21 +1361,21 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
         k->blink = [this, i] { return proc.engine.pendingScene() == i; };
         sceneKeys.push_back(k);
     }
-    addKey(R(place::row2.getX() + 8 * bw, place::row2.getY(), bw, place::row2.getHeight()), "STORE", col::amber, [this] { return storeArmed ? 1.0f : 0.0f; },
+    addKey(R(place::row2.getX() + 8 * bw, place::row2.getY(), bw, place::row2.getHeight()), "STORE", col::sand, [this] { return storeArmed ? 1.0f : 0.0f; },
            [this](const juce::ModifierKeys &) {
                storeArmed = !storeArmed;
                if (storeArmed)
                    say("STORE: NOW A SCENE KEY");
            },
            "Then a scene key: it keeps the patterns that play now");
-    addKey(R(place::row2.getX() + 9 * bw, place::row2.getY(), bw, place::row2.getHeight()), "COPY", col::white, nullptr,
+    addKey(R(place::row2.getX() + 9 * bw, place::row2.getY(), bw, place::row2.getHeight()), "COPY", col::steel, nullptr,
            [this](const juce::ModifierKeys &) {
                clip = pat();
                hasClip = true;
                say("PATTERN COPIED");
            },
            "Copy the pattern");
-    addKey(R(place::row2.getX() + 10 * bw, place::row2.getY(), bw, place::row2.getHeight()), "PASTE", col::white, [this] { return hasClip ? 0.2f : 0.0f; },
+    addKey(R(place::row2.getX() + 10 * bw, place::row2.getY(), bw, place::row2.getHeight()), "PASTE", col::steel, [this] { return hasClip ? 0.2f : 0.0f; },
            [this](const juce::ModifierKeys &) {
                if (!hasClip)
                    return;
@@ -1436,7 +1384,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                say("PATTERN PASTED");
            },
            "Paste into the selected track's pattern");
-    addKey(R(place::row2.getX() + 11 * bw, place::row2.getY(), bw, place::row2.getHeight()), "CLEAR", col::red, nullptr,
+    addKey(R(place::row2.getX() + 11 * bw, place::row2.getY(), bw, place::row2.getHeight()), "CLEAR", col::rose, nullptr,
            [this](const juce::ModifierKeys &) {
                proc.pushUndo();
                if (sel.count() > 1 || (sel.any() && page == Page::Step)) {
@@ -1451,7 +1399,7 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
 
     /* transport: PLAY, UNDO, REDO; DRAG MIDI, its tracks and bars */
     const R tp = place::transport;
-    addKey(R(tp.getX(), tp.getY(), tp.getWidth() * 0.5f, 100), "PLAY", col::toxic, [this] { return proc.playing.load() ? 1.0f : 0.0f; },
+    addKey(R(tp.getX(), tp.getY(), tp.getWidth() * 0.5f, 100), "PLAY", col::lime, [this] { return proc.playing.load() ? 1.0f : 0.0f; },
            [this](const juce::ModifierKeys &) {
                if (proc.hostPlaying.load()) {
                    say("THE DAW IS PLAYING: ITS TRANSPORT RUNS T0X1C");
@@ -1460,12 +1408,12 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
                proc.internalPlay = !proc.internalPlay.load();
            },
            "Run T0X1C on its own clock (in a DAW: when its transport stands still)", 22.0f);
-    addKey(R(tp.getX() + tp.getWidth() * 0.5f, tp.getY(), tp.getWidth() * 0.25f, 100), "UNDO", col::white, [this] { return proc.canUndo() ? 0.15f : 0.0f; },
+    addKey(R(tp.getX() + tp.getWidth() * 0.5f, tp.getY(), tp.getWidth() * 0.25f, 100), "UNDO", col::steel, [this] { return proc.canUndo() ? 0.15f : 0.0f; },
            [this](const juce::ModifierKeys &) {
                proc.undo();
                say("UNDO");
            });
-    addKey(R(tp.getX() + tp.getWidth() * 0.75f, tp.getY(), tp.getWidth() * 0.25f, 100), "REDO", col::white, [this] { return proc.canRedo() ? 0.15f : 0.0f; },
+    addKey(R(tp.getX() + tp.getWidth() * 0.75f, tp.getY(), tp.getWidth() * 0.25f, 100), "REDO", col::steel, [this] { return proc.canRedo() ? 0.15f : 0.0f; },
            [this](const juce::ModifierKeys &) {
                proc.redo();
                say("REDO");
@@ -1473,13 +1421,13 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     dragMidi = std::make_unique<DragMidi>(*this);
     dragMidi->setBounds(R(tp.getX(), tp.getY() + 100, tp.getWidth() * 0.6f, 100).toNearestInt());
     addAndMakeVisible(*dragMidi);
-    addKey(R(tp.getX() + tp.getWidth() * 0.6f, tp.getY() + 100, tp.getWidth() * 0.2f, 100), "TRACK\nALL", col::toxic, [this] { return exportAll ? 1.0f : 0.25f; },
+    addKey(R(tp.getX() + tp.getWidth() * 0.6f, tp.getY() + 100, tp.getWidth() * 0.2f, 100), "TRACK\nALL", col::sand, [this] { return exportAll ? 1.0f : 0.25f; },
            [this](const juce::ModifierKeys &) {
                exportAll = !exportAll;
                dragMidi->repaint();
            },
            "DRAG MIDI: the selected track, or all tracks (one MIDI track each)", 13.0f);
-    addKey(R(tp.getX() + tp.getWidth() * 0.8f, tp.getY() + 100, tp.getWidth() * 0.2f, 100), "BARS", col::toxic, nullptr,
+    addKey(R(tp.getX() + tp.getWidth() * 0.8f, tp.getY() + 100, tp.getWidth() * 0.2f, 100), "BARS", col::sand, nullptr,
            [this](const juce::ModifierKeys &) {
                static const int b[] = {1, 2, 4, 8, 16, 32};
                int k = 0;
@@ -1492,12 +1440,12 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
            "How many bars DRAG MIDI makes", 14.0f);
 
     /* the header: the project */
-    addKey(R(520, 22, 48, 54), "<", col::white, nullptr, [this](const juce::ModifierKeys &) { stepPreset(-1); }, "The previous project", 22.0f);
+    addKey(R(520, 22, 48, 54), "<", col::steel, nullptr, [this](const juce::ModifierKeys &) { stepPreset(-1); }, "The previous project", 22.0f);
     presetBox = std::make_unique<PresetBox>(*this);
     presetBox->setBounds(572, 24, 380, 50);
     addAndMakeVisible(*presetBox);
-    addKey(R(956, 22, 48, 54), ">", col::white, nullptr, [this](const juce::ModifierKeys &) { stepPreset(1); }, "The next project", 22.0f);
-    addKey(R(1010, 22, 86, 54), "SAVE", col::toxic, nullptr, [this](const juce::ModifierKeys &) { askSave(); }, "Save the project as one of your own", 16.0f);
+    addKey(R(956, 22, 48, 54), ">", col::steel, nullptr, [this](const juce::ModifierKeys &) { stepPreset(1); }, "The next project", 22.0f);
+    addKey(R(1010, 22, 86, 54), "SAVE", col::lime, nullptr, [this](const juce::ModifierKeys &) { askSave(); }, "Save the project as one of your own", 16.0f);
 
     devices = br41nrod::devices();
     loadUi();
@@ -1892,7 +1840,7 @@ void T0x1cPanel::rebuild()
                     [this](int v) { return juce::String(v + 1) + " " + drumName(pat().lanes[(size_t)v].note); });
             else
                 s[11] = D("OCTAVE", [] { return juce::String("+/-"); },
-                          [this](int d) { forSel([&](Step &x, int) { for (int k = 0; k < x.n; k++) x.note[(size_t)k] = (uint8_t)juce::jlimit(0, 127, x.note[(size_t)k] + (d > 0 ? 12 : -12)); }); },
+                          [this](int d) { forSel([&](Step &x, int) { for (int k = 0; k < juce::jmin((int)x.n, kPolyNotes); k++) x.note[(size_t)k] = (uint8_t)juce::jlimit(0, 127, x.note[(size_t)k] + (d > 0 ? 12 : -12)); }); },
                           nullptr);
         }
         if (m == Mode::Drum)
@@ -2287,58 +2235,54 @@ void T0x1cPanel::showDeviceMenu(juce::Component *c, int t)
 /* ---- the picture ---- */
 void T0x1cPanel::drawBackground(juce::Graphics &g)
 {
-    g.fillAll(juce::Colour(0xff070808));
-    /* the desk: a vignette, the lamp's pool of light */
-    juce::ColourGradient desk(juce::Colour(0xff1a1c1d), 300, 0, juce::Colour(0xff050506), 1400, 1040, true);
-    g.setGradientFill(desk);
-    g.fillAll();
-    /* the header: the name, the line under it */
+    g.fillAll(col::bg);
+    /* the name: T-zero-X-one-C, the zero with its slash */
     {
-        auto logo = R(36, 12, 300, 62);
-        g.setFont(fonts.heavy(60.0f));
-        for (int k = 4; k >= 1; k--) {
-            g.setColour(col::toxic.withAlpha(0.05f));
-            g.drawText("T0X1C", logo.expanded((float)k * 2), juce::Justification::centredLeft);
-        }
-        g.setColour(col::toxic);
+        auto logo = R(34, 10, 240, 70);
+        g.setFont(fonts.heavy(76.0f));
+        g.setColour(col::lime);
         g.drawText("T0X1C", logo, juce::Justification::centredLeft);
-        /* (the zero gets its slash: T-zero-X-one-C, not TOXIC) */
         juce::GlyphArrangement ga;
-        ga.addFittedText(fonts.heavy(60.0f), "T0X1C", logo.getX(), logo.getY(), logo.getWidth(), logo.getHeight(), juce::Justification::centredLeft, 1);
+        ga.addFittedText(fonts.heavy(76.0f), "T0X1C", logo.getX(), logo.getY(), logo.getWidth(), logo.getHeight(), juce::Justification::centredLeft, 1);
         if (ga.getNumGlyphs() >= 2) {
-            auto z = ga.getBoundingBox(1, 1, true).reduced(5.0f, 12.0f);
-            g.drawLine(z.getX() + 2, z.getBottom() - 2, z.getRight() - 2, z.getY() + 2, 5.5f);
+            auto z = ga.getBoundingBox(1, 1, true).reduced(6.0f, 14.0f);
+            g.drawLine(z.getX() + 2, z.getBottom() - 2, z.getRight() - 2, z.getY() + 2, 5.0f);
         }
-        g.setFont(fonts.label(13.0f));
-        g.setColour(col::legendDim);
-        g.drawText("PERFORMANCE SEQUENCER", R(232, 26, 260, 18), juce::Justification::centredLeft);
+        g.setFont(fonts.label(19.0f));
+        g.setColour(col::textDim);
+        g.drawText("PERFORMANCE SEQUENCER", R(230, 24, 260, 22), juce::Justification::centredLeft);
         g.setColour(col::brand);
-        g.drawText("SWTD AUDIO", R(232, 46, 260, 18), juce::Justification::centredLeft);
-        g.setFont(fonts.text(13.0f));
-        g.setColour(col::legendDim);
-        g.drawText("v" JucePlugin_VersionString, R(1500, 40, 140, 18), juce::Justification::centredRight);
+        g.drawText("SWTD AUDIO", R(230, 46, 260, 22), juce::Justification::centredLeft);
+        g.setFont(fonts.label(17.0f));
+        g.setColour(col::textDim);
+        g.drawText("V" JucePlugin_VersionString, R(1500, 38, 140, 20), juce::Justification::centredRight);
     }
-    look::drawBody(g, place::body, 260.0f, 80.0f);
-    for (auto p : {juce::Point<float>(34, 114), juce::Point<float>(1646, 114), juce::Point<float>(34, 1006), juce::Point<float>(1646, 1006)})
-        look::drawScrew(g, p, 7.0f, (uint32_t)(p.x * 7 + p.y));
-    /* wells */
-    look::drawWell(g, place::tracks.expanded(6.0f));
-    look::drawWell(g, place::display.expanded(7.0f), 10.0f);
-    look::drawWell(g, place::grid.getUnion(place::labels).expanded(6.0f));
-    look::drawWell(g, place::encoders.expanded(4.0f), 12.0f);
-    /* the section names (the zoom's tabs sit on them) */
-    auto lab = [&](const char *s, float x, float y) { look::engraved(g, s, R(x, y, 300, 18), fonts.label(14.0f)); };
-    lab("TRACKS", 46, 104);
-    lab("DISPLAY", 326, 104);
-    lab("CONTROL", 1216, 104);
-    lab("GRID", 1100, 772);
-    lab("PERFORM", 46, 772);
-    lab("STEPS", 326, 772);
-    lab("PATTERNS", 326 + 4 * 72.5f, 772);
-    lab("SCENES", 326, 884);
-    lab("EDIT", 326 + 8 * 72.5f, 884);
-    lab("TRANSPORT", 1216, 772);
-    /* the row labels left of the grid are dynamic: drawn by the grid's neighbour (paint) */
+    /* the frames: an elbow over the tracks into a bar over the display; its mirror over the controls; the bars
+     * between the rows. The section names sit in the bars, in black. */
+    g.setColour(col::lilac);
+    g.fillPath(look::elbow(40, 302, 1190, 96, 22, 124, 28, 6, true));
+    g.setColour(col::sky);
+    g.fillPath(look::elbow(1590, 1640, 1210, 96, 22, 124, 28, 6, false));
+    auto bar = [&](R r, juce::Colour c) { look::block(g, r, c, r.getHeight() * 0.5f); };
+    bar(R(40, 774, 262, 16), col::coral);
+    bar(R(320, 774, 870, 16), col::sand);
+    bar(R(1210, 774, 430, 16), col::steel);
+    bar(R(320, 886, 870, 16), col::lilac);
+    auto lab = [&](const char *s, float x, float y) {
+        g.setFont(fonts.label(17.0f));
+        g.setColour(col::ink);
+        g.drawText(s, R(x, y, 300, 18), juce::Justification::centredLeft);
+    };
+    lab("TRACKS", 46, 98);
+    lab("DISPLAY", 326, 98);
+    lab("CONTROL", 1216, 98);
+    lab("PERFORM", 52, 773);
+    lab("STEPS", 332, 773);
+    lab("PATTERNS", 332 + 4 * 72.5f, 773);
+    lab("GRID", 1100, 773);
+    lab("TRANSPORT", 1222, 773);
+    lab("SCENES", 332, 885);
+    lab("EDIT", 332 + 8 * 72.5f, 885);
 }
 
 void T0x1cPanel::paint(juce::Graphics &g)
@@ -2357,28 +2301,24 @@ void T0x1cPanel::paint(juce::Graphics &g)
     {
         auto lamp = [&](float x, const juce::String &t, juce::Colour c, float L) {
             auto d = R(x, 41, 12, 12);
-            g.setColour(L > 0.05f ? c.withAlpha(0.3f + 0.7f * L) : juce::Colour(0xff1a1d1a));
-            g.fillEllipse(d);
-            if (L > 0.05f)
-                look::glow(g, d.expanded(6), c, L);
-            g.setColour(juce::Colours::black);
-            g.drawEllipse(d, 1.0f);
-            g.setFont(fonts.label(13.0f));
-            g.setColour(col::legendDim);
-            g.drawText(t, R(x + 18, 38, 140, 18), juce::Justification::centredLeft);
+            g.setColour(L > 0.05f ? col::off.interpolatedWith(c, 0.3f + 0.7f * L) : col::off);
+            g.fillRect(d);
+            g.setFont(fonts.label(19.0f));
+            g.setColour(col::textDim);
+            g.drawText(t, R(x + 20, 36, 160, 22), juce::Justification::centredLeft);
         };
-        lamp(1140, "MIDI IN", col::toxic, inputLevel);
+        lamp(1130, "MIDI IN", col::lime, inputLevel);
         const bool host = proc.hostPlaying.load();
-        lamp(1250, proc.isStandalone() ? "OWN CLOCK" : (host ? "DAW SYNC" : (proc.playing.load() ? "OWN CLOCK" : "DAW SYNC")), col::toxic,
+        lamp(1240, proc.isStandalone() ? "OWN CLOCK" : (host ? "DAW SYNC" : (proc.playing.load() ? "OWN CLOCK" : "DAW SYNC")), col::toxic,
              proc.playing.load() ? 1.0f : 0.15f);
-        lamp(1390, devices.isEmpty() ? "NO BR41NROD" : "BR41NROD " + juce::String(devices.size()), col::brand, devices.isEmpty() ? 0.0f : 0.8f);
+        lamp(1380, devices.isEmpty() ? "NO BR41NROD" : "BR41NROD " + juce::String(devices.size()), col::brand, devices.isEmpty() ? 0.0f : 0.8f);
     }
 
     /* the row labels: notes, lanes, weights, tracks */
     Track &tr = trk();
     const float rh = place::grid.getHeight() / 8.0f;
     ScaleMap sc = scale();
-    g.setFont(fonts.label(12.5f));
+    g.setFont(fonts.label(16.0f));
     for (int r = 0; r < 8; r++) {
         auto b = R(place::labels.getX(), place::labels.getY() + r * rh, place::labels.getWidth() + 2, rh);
         juce::String t;
@@ -2396,7 +2336,7 @@ void T0x1cPanel::paint(juce::Graphics &g)
         else if (r == 7)
             t = "MIN";
         bool hot = view == View::Notes && tr.mode == Mode::Drum && 7 - r == selLane;
-        g.setColour(hot ? col::toxic : col::legendDim);
+        g.setColour(hot ? look::track(ti()) : col::textDim);
         g.drawFittedText(t, b.toNearestInt(), juce::Justification::centred, 1, 0.6f);
     }
 }
@@ -2407,16 +2347,16 @@ T0x1cEditor::T0x1cEditor(T0x1cProcessor &p) : AudioProcessorEditor(&p), proc(p)
     panel = std::make_unique<T0x1cPanel>(p);
     addAndMakeVisible(*panel);
     panel->setBounds(0, 0, W, H);
-    zoom = std::make_unique<szoom::Driver>(*this, *panel, (float)W, (float)H, col::toxic, col::legend, nullptr);
+    zoom = std::make_unique<szoom::Driver>(*this, *panel, (float)W, (float)H, col::lime, col::ink, nullptr);
     {
-        juce::Font f = panel->fonts.label(14.0f);
+        juce::Font f = panel->fonts.label(17.0f);
         std::vector<szoom::Section> v;
         auto add = [&](R area, const char *name, float x, float y) { v.push_back({area.expanded(6.0f), szoom::tabFor(name, f, x, y, 18.0f)}); };
-        add(place::tracks, "TRACKS", 46, 104);
-        add(place::display.getUnion(place::soft), "DISPLAY", 326, 104);
-        add(place::tabs.getUnion(place::encoders), "CONTROL", 1216, 104);
-        add(place::grid.getUnion(place::labels), "GRID", 1100, 772);
-        add(place::perform, "PERFORM", 46, 772);
+        add(place::tracks, "TRACKS", 46, 98);
+        add(place::display.getUnion(place::soft), "DISPLAY", 326, 98);
+        add(place::tabs.getUnion(place::encoders), "CONTROL", 1216, 98);
+        add(place::grid.getUnion(place::labels), "GRID", 1100, 773);
+        add(place::perform, "PERFORM", 52, 773);
         zoom->setSections(v);
     }
     const double w = W, h = H;

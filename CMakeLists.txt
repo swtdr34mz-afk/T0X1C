@@ -62,10 +62,10 @@ juce_add_plugin(T0x1c
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
 juce_add_binary_data(T0x1cData SOURCES
-    fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf
-    fonts/FiraSans-ExtraBold.ttf
-    fonts/AnonymousPro-Bold.ttf)
+    fonts/BarlowCondensed-Medium.ttf
+    fonts/BarlowCondensed-SemiBold.ttf
+    fonts/BarlowCondensed-Bold.ttf
+    fonts/BarlowCondensed-Light.ttf)
 
 set(TX_CORE core/Engine.cpp core/Gen.cpp core/Text.cpp core/Factory.cpp)
 target_sources(T0x1c PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
@@ -82,8 +82,11 @@ target_link_libraries(T0x1c PRIVATE
     juce::juce_audio_utils
     PUBLIC
     juce::juce_recommended_config_flags
-    juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags)
+# link-time optimisation on Windows and the Mac (GCC's LTO on Linux: very slow and memory-hungry, for little gain here)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(T0x1c PUBLIC juce::juce_recommended_lto_flags)
+endif()
 
 # a picture of the editor, without a window (tools/snapshot.cpp): -DTX_SNAPSHOT=ON
 option(TX_SNAPSHOT "build T0x1cShot, the editor's picture" OFF)
