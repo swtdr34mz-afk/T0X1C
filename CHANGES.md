@@ -1,0 +1,19 @@
+# T0X1C – changes
+
+The newest first. To release a new version: raise the number in VERSION and put its notes here under
+"## <the new number>". After the merge into main the release is made by itself (build.yml), the
+downloads are built into it, and the Discord post follows.
+
+## 1.0.0
+The first T0X1C: a performance step sequencer in the spirit of the OXI One MKII, built for the DAW.
+- Eight sequencers, each with its own length (1–64 steps), rate (1/32 to 2 bars, triplets, dotted), direction and swing: polymeter out of the box. Eight patterns per track, eight scenes.
+- Five modes: MONO, POLY (up to 6 notes a step), CHORD (smart chords that stay in key, inversions, open voicings, strum), DRUM (8 lanes) and STOCH (notes from weights, density, and a CHANGE amount from a locked loop to always new).
+- Per step: velocity, gate (ties up to 16 steps), probability, conditions (1:2 … 8:8, FILL, FIRST, PRE), micro timing, ratchets with a velocity ramp and acceleration, and an accumulator that walks the note (or a drum's velocity) every cycle.
+- HARMONIZE: a track follows the chords of another track. Everything snaps to what the chords play.
+- FLOW: hold it (or latch it) and every track does its own trick: ratchets, reverse, octave, half or double speed, stutter, random, mute. FILL plays the FILL steps.
+- Four mod lanes (any CC, pitch bend, aftertouch) and an LFO per track.
+- GEN: Euclid, random melodies in key, mutate, drum patterns, chord progressions, shift, reverse, double, half.
+- Made for the DAW: drag a pattern (or all tracks) straight onto a DAW track as a MIDI clip. REC records what you play (live or step by step), CAPTURE turns what you just played into a pattern. Scenes switch from automation or from notes on channel 16. Probability and STOCH play the same on every playback: what you hear is what you bounce. A built-in preview sound, so it plays the moment it is loaded. Undo and redo.
+- BR41NROD link: tracks play your BR41NROD devices by name. MIDI clock out in the standalone.
+- The look: an aluminium slab with silicone pads, knurled encoders and an OLED; section zoom (click a section's name), the window size is kept, right-click an automatable encoder for MIDI learn.
+- 7 factory projects. VST3 for Windows, the Mac and Linux, AU, LV2, the standalone app on the Mac and Linux.
