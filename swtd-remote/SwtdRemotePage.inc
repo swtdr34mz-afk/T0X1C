@@ -149,7 +149,7 @@ R"SWTDPAGE(    for (var n in params) q += "&" + n + "=" + encodeURIComponent(par
       timer = null;
       var p = pending; pending = {};
       for (var i in p) api("set", { id: i, v: p[i].toFixed(4) });
-    }, 35);
+    }, 12);
   }
   function cmd(a, id, v) { return api("cmd", { a: a, id: id || "", v: v || 0 }); }
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
@@ -315,7 +315,7 @@ R"SWTDPAGE(    for (var n in params) q += "&" + n + "=" + encodeURIComponent(par
       $("status").textContent = s.status || "";
     }).catch(function () {
       if (++fails > 3) { $("link").classList.remove("on"); $("lost").classList.add("on"); }
-    }).then(function () { setTimeout(poll, fails > 3 ? 1000 : 120); });
+    }).then(function () { setTimeout(poll, fails > 3 ? 1000 : 40); });
   }
 
   var reloading = false;
