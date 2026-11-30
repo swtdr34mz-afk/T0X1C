@@ -157,6 +157,8 @@ jobs:
             lipo -info "$o/T0X1C.vst3/Contents/MacOS/T0X1C"
             cp README.md CHANGES.md "$o/"
             ditto -c -k --sequesterRsrc --keepParent "$o" "dist/$o.zip"
+            # the installer: VST3, AU and app in their folders, no Terminal step (packaging/macos/build_pkg.sh)
+            packaging/macos/build_pkg.sh "$o" "dist/$o.pkg" "$V"
           else
             o="T0X1C-$V-Linux-x64"
             mkdir -p "$o"

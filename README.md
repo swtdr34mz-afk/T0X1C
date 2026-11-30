@@ -111,10 +111,8 @@ Factory: INIT, TOXIC TECHNO, CHORD FOG, ACID WASTE, EUCLID TRIBE, STOCHASTIC RAI
 ## Installing
 
 - **Windows:** copy `T0X1C.vst3` to `C:\Program Files\Common Files\VST3`.
-- **macOS:** `T0X1C.vst3` to `~/Library/Audio/Plug-Ins/VST3`, `T0X1C.component` to
-  `~/Library/Audio/Plug-Ins/Components`, the app to *Applications*. T0X1C is free and not registered with
-  Apple: if macOS says it "is damaged", run `xattr -cr ~/Library/Audio/Plug-Ins/VST3/T0X1C.vst3` (and the
-  same for the component or the app) in *Terminal*.
+- **macOS:** open `T0X1C-<version>-macOS.pkg`: it puts the VST3, the AU and the app where they belong
+  (*Customize* picks which). No Terminal step. The zip has the same files for copying by hand.
 - **Linux:** `T0X1C.vst3` to `~/.vst3`, `T0X1C.lv2` to `~/.lv2`, or start the standalone `T0X1C`.
 
 ## Building
