@@ -10,6 +10,7 @@
 #include "Preview.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "SwtdRemote.h"
 #include <atomic>
 #include <deque>
 
@@ -107,7 +108,11 @@ public:
     /* a MIDI file of the selected track (or all, trackMask) over bars, for dragging into the DAW */
     juce::File exportMidi(int trackMask, int bars, juce::String &message);
 
+    /* the phone remote (swtd-remote/): PLAY, FILL, FLOW, the scenes, mutes and solos from a phone on the Wi-Fi */
+    swtd::remote::Remote remote{"T0X1C", juce::Colour(0xffc6f432), this};
+
 private:
+    void setupRemote();
     double sr = 44100.0;
     tx::Preview synth;
     std::vector<tx::Event> events;

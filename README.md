@@ -100,6 +100,13 @@ If [BR41NROD](https://github.com/swtdr34mz-afk/BR41NROD) knows your rig, T0X1C d
 → *Play a BR41NROD device* (or SETUP → DEVICE). The track takes the device's name and channel, a drum machine
 makes it a DRUM track. T0X1C only reads BR41NROD's setlist file; it never changes it.
 
+## Phone remote
+
+**PHONE** in the header (beside the BR41NROD lamp): switch it on and scan the QR code with your phone (same Wi-Fi).
+The phone gets PLAY, FILL (held), FLOW, PANIC, the eight scenes and the mutes and solos of all eight tracks - for
+playing T0X1C away from the computer. Nothing to install on the phone; *New link* makes old codes stop working.
+**EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).
+
 ## Projects
 
 The project is saved with your DAW project. **SAVE** keeps it as one of yours
