@@ -7,6 +7,8 @@ downloads are built into it, and the Discord post follows.
 ## 1.1.0
 New: PHONE REMOTE. Click PHONE in the header, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets PLAY, FILL (held), FLOW, PANIC, the eight scenes and the mutes and solos of all eight tracks - nothing to install. Every T0X1C in a project has its own code. Windows may ask once about network access: allow it for private networks.
 New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
+New: a Mac installer (.pkg): VST3, AU and the app go where they belong, no Terminal step.
+T0X1C now opens as large as your screen allows the first time; after that it keeps the size you left it at.
 
 ## 1.0.0
 The first T0X1C: a performance step sequencer in the spirit of the OXI One MKII, built for the DAW.
