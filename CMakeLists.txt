@@ -68,8 +68,8 @@ juce_add_binary_data(T0x1cData SOURCES
     fonts/BarlowCondensed-Light.ttf)
 
 set(TX_CORE core/Model.cpp core/Engine.cpp core/Gen.cpp core/Text.cpp core/Factory.cpp)
-target_sources(T0x1c PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
-target_include_directories(T0x1c PRIVATE core src)
+target_sources(T0x1c PRIVATE swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
+target_include_directories(T0x1c PRIVATE core src swtd-remote)
 
 # (the editor is GUI code: GCC 11 needs ages to optimise its many small functions at -O3; -O1 is plenty for it)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -97,8 +97,8 @@ endif()
 option(TX_SNAPSHOT "build T0x1cShot, the editor's picture" OFF)
 if(TX_SNAPSHOT)
     juce_add_console_app(T0x1cShot PRODUCT_NAME "T0x1cShot")
-    target_sources(T0x1cShot PRIVATE tools/snapshot.cpp src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
-    target_include_directories(T0x1cShot PRIVATE core src)
+    target_sources(T0x1cShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp ${TX_CORE})
+    target_include_directories(T0x1cShot PRIVATE core src swtd-remote)
     target_compile_definitions(T0x1cShot PRIVATE ${TX_DEFS} JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0
         JucePlugin_VersionString="${TX_VERSION}" JucePlugin_Name="T0X1C")
     target_link_libraries(T0x1cShot PRIVATE T0x1cData juce::juce_audio_utils juce::juce_recommended_config_flags)

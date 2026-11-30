@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (build.yml), the
 downloads are built into it, and the Discord post follows.
 
+## 1.1.0
+New: PHONE REMOTE. Click PHONE in the header, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets PLAY, FILL (held), FLOW, PANIC, the eight scenes and the mutes and solos of all eight tracks - nothing to install. Every T0X1C in a project has its own code. Windows may ask once about network access: allow it for private networks.
+
 ## 1.0.0
 The first T0X1C: a performance step sequencer in the spirit of the OXI One MKII, built for the DAW.
 - Eight sequencers, each with its own length (1–64 steps), rate (1/32 to 2 bars, triplets, dotted), direction and swing: polymeter out of the box. Eight patterns per track, eight scenes.

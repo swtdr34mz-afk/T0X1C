@@ -85,6 +85,7 @@ public:
 
     T0x1cProcessor &proc;
     look::Fonts fonts;
+    std::unique_ptr<juce::Component> phone;
 
     /* what the panel shows */
     Page page = Page::Step;
@@ -1211,6 +1212,11 @@ T0x1cPanel::T0x1cPanel(T0x1cProcessor &p) : proc(p)
     fonts.xbold = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize);
     fonts.mono = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedLight_ttf, BinaryData::BarlowCondensedLight_ttfSize);
     setOpaque(true);
+
+    /* PHONE: the phone remote's QR code, a lamp in the header beside BR41NROD */
+    phone = proc.remote.makeButton(col::textDim, col::off, swtd::remote::Remote::Style::lamp, fonts.label(19.0f));
+    phone->setBounds(1500, 36, 100, 22);
+    addAndMakeVisible(*phone);
 
     /* the track keys */
     const float th = place::tracks.getHeight() / kTracks;

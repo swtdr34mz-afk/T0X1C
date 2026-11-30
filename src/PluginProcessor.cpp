@@ -60,6 +60,36 @@ T0x1cProcessor::T0x1cProcessor()
     factoryProject(1, engine.p);   /* (a new instance plays something: TOXIC TECHNO) */
     presetIndex = 1;
     projectToParams();
+    setupRemote();
+}
+
+/* the phone remote: what a phone on the Wi-Fi gets */
+void T0x1cProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    remote.addValue("play", "PLAY", "PERFORM", K::toggle, [this] { return playing.load() ? 1.0f : 0.0f; },
+                    [this](float v) {
+                        if (!hostPlaying.load())
+                            internalPlay = v >= 0.5f;
+                    },
+                    [this] { return juce::String(playing.load() ? "PLAYING" : "STOPPED"); });
+    remote.addValue("fill", "FILL", "PERFORM", K::hold, [this] { return fillP->get() ? 1.0f : 0.0f; },
+                    [this](float v) { setParam("fill", v >= 0.5f ? 1.0f : 0.0f); });
+    remote.addParam("flow", "FLOW", "PERFORM", K::toggle);
+    remote.addAction("panic", "PANIC", "PERFORM", [this] { panic = true; }, K::pad);
+    for (int s = 0; s < tx::kScenes; s++) {
+        const juce::String id = "scene" + juce::String(s + 1);
+        remote.addAction(id, "SCENE " + juce::String(s + 1), "SCENES", [this, s] { playScene(s); }, K::pad);
+        remote.setLitGetter(id, [this, s] { return sceneP->get() == s + 1; });
+    }
+    for (int t = 0; t < tx::kTracks; t++)
+        remote.addParam(tid(t, "mute"), "MUTE " + juce::String(t + 1), "MUTES", K::toggle);
+    for (int t = 0; t < tx::kTracks; t++)
+        remote.addParam(tid(t, "solo"), "SOLO " + juce::String(t + 1), "SOLOS", K::toggle);
+    remote.setStatusGetter([this] {
+        return projectName().toUpperCase() + " - " + juce::String(bpmNow.load(), 1) + " BPM" + (playing.load() ? " - PLAYING" : "");
+    });
+    remote.start();
 }
 
 bool T0x1cProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
