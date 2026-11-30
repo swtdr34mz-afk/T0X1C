@@ -784,6 +784,12 @@ void T0x1cProcessor::setStateInformation(const void *data, int sizeInBytes)
     clockOut = x->getBoolAttribute("clockOut", false);
     uiScale = (float)x->getDoubleAttribute("uiScale", 1.0);
     uiScaleSet = x->getBoolAttribute("uiScaleSet", false);
+    /* 1.1.0 and 1.1.1 opened far too large on big screens the first time, and kept that size: such a size is dropped */
+    {
+        const auto v = x->getStringAttribute("version");
+        if ((v == "1.1.0" || v == "1.1.1") && uiScale.load() > 1.0f)
+            uiScaleSet = false;
+    }
     uiState = x->getStringAttribute("ui");
     presetIndex = x->getIntAttribute("preset", 0);
     if (auto *pj = x->getChildByName("PROJECT")) {

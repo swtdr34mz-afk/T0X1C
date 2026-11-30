@@ -745,7 +745,7 @@ namespace swtd::remote
         server->setCatalog (catalogJson());
         server->setState (stateJson());
         const bool ok = server->start (basePort(), 16, key);
-        if (ok) startTimerHz (12);
+        if (ok) startTimerHz (30);   // (the phone's view of the plugin: fresh every 33 ms)
         s.setValue ("enabled", ok);
         s.saveIfNeeded();
         if (onChange) onChange();
