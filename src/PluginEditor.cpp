@@ -2628,10 +2628,12 @@ T0x1cEditor::T0x1cEditor(T0x1cProcessor &p) : AudioProcessorEditor(&p), proc(p)
         area = d->userArea;
     double fit = juce::jmin((area.getWidth() - 40) / w, (area.getHeight() - 90) / h);
     fit = juce::jlimit(0.45, 1.6, fit);
+    /* the very first time: as large as the screen allows (90 % of its width, 85 % of its height) */
+    const double first = juce::jlimit(0.45, fit, juce::jmin(area.getWidth() * 0.9 / w, area.getHeight() * 0.85 / h));
     setResizable(true, true);
     setResizeLimits((int)(w * 0.45), (int)(h * 0.45), (int)(w * juce::jmax(0.5, fit)), (int)(h * juce::jmax(0.5, fit)));
     getConstrainer()->setFixedAspectRatio(w / h);
-    double s = proc.uiScaleSet ? (double)proc.uiScale.load() : winsize::last("T0X1C", juce::jmin(fit, 0.85));
+    double s = proc.uiScaleSet ? (double)proc.uiScale.load() : winsize::last("T0X1C", first);
     s = juce::jlimit(0.45, juce::jmax(0.5, fit), s);
     sized = true;
     setSize((int)std::lround(w * s), (int)std::lround(h * s));
