@@ -338,8 +338,10 @@ namespace swtd::remote
         if (kind == Kind::choice)
         {
             if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (found)) c.options = ch->choices;
-            else for (int i = 0, n = juce::jmax (2, found->getNumSteps()); i < n; ++i)
-                     c.options.add (found->getText ((float) i / (float) (n - 1), 16));
+            else if (const int n = found->getNumSteps(); n >= 2 && n <= 128)
+                for (int i = 0; i < n; ++i)
+                    c.options.add (found->getText ((float) i / (float) (n - 1), 24));
+            if (c.options.size() < 2) c.kind = Kind::knob;   // not a list after all (a continuous parameter)
         }
         groups.addIfNotAlreadyThere (group);
         controls.push_back (std::move (c));
@@ -783,7 +785,8 @@ namespace swtd::remote
         public:
             PhoneButton (Remote& r, std::shared_ptr<std::atomic<bool>> a, juce::Colour t, juce::Colour f, juce::Colour acc,
                          Remote::Style st, juce::Font fo)
-                : remote (r), alive (std::move (a)), text (t), fill (f), accent (acc), style (st), font (fo)
+                : remote (r), alive (std::move (a)), text (t), fill (f), accent (acc), style (st), font (fo),
+                  useFont (fo.getHeight() >= 4.0f)
             {
                 setTooltip ("Phone remote: control this plugin from your phone over Wi-Fi");
                 setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -801,8 +804,8 @@ namespace swtd::remote
                     g.setColour (lit ? accent : fill);
                     g.fillRect (sq);
                     g.setColour (hover ? text.brighter (0.4f) : text);
-                    g.setFont (font.getHeight() > 0.0f ? font : juce::Font (juce::FontOptions (r.getHeight() * 0.8f, juce::Font::bold)));
-                    g.drawText ("PHONE", r.withTrimmedLeft (d + d * 0.67f), juce::Justification::centredLeft);
+                    g.setFont (useFont ? font : juce::Font (juce::FontOptions (r.getHeight() * 0.8f, juce::Font::bold)));
+                    g.drawFittedText ("PHONE", r.withTrimmedLeft (d + d * 0.67f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
                     return;
                 }
                 if (style == Remote::Style::flat)
@@ -818,9 +821,9 @@ namespace swtd::remote
                     g.setColour (lit ? accent : text.withAlpha (0.22f));
                     g.fillEllipse (led);
                     g.setColour (text);
-                    g.setFont (font.getHeight() > 0.0f ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 14.0f, r.getHeight() * 0.42f), juce::Font::bold)
+                    g.setFont (useFont ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 14.0f, r.getHeight() * 0.42f), juce::Font::bold)
                                                                                 .withKerningFactor (0.1f)));
-                    g.drawText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f).withTrimmedRight (4), juce::Justification::centred);
+                    g.drawFittedText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f).withTrimmedRight (4).toNearestInt(), juce::Justification::centred, 1, 0.7f);
                     return;
                 }
                 // a small hardware key: a soft shadow under it, a moulded face lit from above, an LED
@@ -850,9 +853,9 @@ namespace swtd::remote
                 g.setColour (on ? juce::Colours::white.withAlpha (0.6f) : juce::Colours::white.withAlpha (0.08f));
                 g.fillEllipse (led.reduced (d * 0.3f).translated (-d * 0.12f, -d * 0.12f));
                 g.setColour (text.withAlpha (hover ? 1.0f : 0.88f));
-                g.setFont (font.getHeight() > 0.0f ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 15.0f, r.getHeight() * 0.5f), juce::Font::bold)
+                g.setFont (useFont ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 15.0f, r.getHeight() * 0.5f), juce::Font::bold)
                                                                             .withKerningFactor (0.08f)));
-                g.drawText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f + 2.0f).withTrimmedRight (3), juce::Justification::centred);
+                g.drawFittedText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f + 2.0f).withTrimmedRight (3).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             }
 
             void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
@@ -873,6 +876,7 @@ namespace swtd::remote
             juce::Colour text, fill, accent;
             Remote::Style style;
             juce::Font font;
+            bool useFont;
             bool hover = false, wasOn = false;
         };
     }
@@ -880,6 +884,13 @@ namespace swtd::remote
     std::unique_ptr<juce::Component> Remote::makeButton (juce::Colour t, juce::Colour f, Style st, juce::Font fo)
     {
         return std::make_unique<PhoneButton> (*this, alive, t, f, accent, st, fo);
+    }
+
+    void Remote::showPanel (juce::Component& parent, juce::Rectangle<int> area)
+    {
+        auto panel = std::make_unique<Panel> (*this, alive, accent);
+        auto* top = parent.getTopLevelComponent();
+        juce::CallOutBox::launchAsynchronously (std::move (panel), top->getLocalArea (&parent, area), top);
     }
 
     void Remote::showPanel (juce::Component& anchor)
