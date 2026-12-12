@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (build.yml), the
 downloads are built into it, and the Discord post follows.
 
+## 1.1.3
+<!-- no-announce -->
+Mac: the installer now puts the VST3 into VST3/SWTDR34MZ, next to the other swtdr34mz plugins, and removes an older copy lying directly in VST3.
+
 ## 1.1.2
 Fix: T0X1C no longer opens huge the first time on a big (4K) screen. It opens at its own size, and only smaller where the screen is too small for it. A window size left over from 1.1.0/1.1.1 larger than that is forgotten once; after that it keeps the size you give it.
 Faster phone remote: what you do on the phone reaches T0X1C sooner, and the phone shows changes (playing, scenes, mutes) about three times as quickly.
