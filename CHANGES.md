@@ -5,6 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+- Fix: INIT is really blank now - the STOCH track stays silent until you turn up its DENSITY. (Thanks IcedQuinn for the report!)
+- Fix: clicking a lit note turns it off and a drag after that does nothing; dragging only sets the gate length on a note you just lit. (Thanks IcedQuinn for the report!)
 
 ## 1.1.3
 <!-- no-announce -->
