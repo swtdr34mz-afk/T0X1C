@@ -71,6 +71,7 @@ void initProject(Project &p)
     }
     p.tracks[1].rate = 2;
     p.tracks[2].rate = 2;
+    p.tracks[5].stoch.density = 0;     /* INIT is silent: the STOCH track plays nothing until DENSITY is turned up */
     p.scenes[0].used = true;
     p.scenes[0].pattern.fill(0);
 }
@@ -106,6 +107,7 @@ void factoryProject(int which, Project &p)
     p.name = factoryName(which);
     if (which <= 0)
         return;
+    p.tracks[5].stoch.density = Stoch{}.density;   /* the factory songs keep the STOCH track playing */
     ScaleMap sc;
     switch (which) {
     case 1: { /* TOXIC TECHNO: drums, a rolling bass with an accumulator, chord stabs, a STOCH lead harmonized to them */

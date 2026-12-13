@@ -199,6 +199,16 @@ int main()
         CHECK(c != d);
     }
 
+    /* INIT plays nothing at all (the STOCH track waits for DENSITY) */
+    {
+        Engine e;
+        factoryProject(0, e.p);
+        CHECK(ons(run(e, 0, 8, 0.3)).empty());
+        Engine f;
+        factoryProject(5, f.p);
+        CHECK(!ons(run(f, 0, 8, 0.3)).empty());
+    }
+
     /* scenes switch on the bar */
     {
         Engine e;

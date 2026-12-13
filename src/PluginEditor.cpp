@@ -1005,7 +1005,12 @@ void Grid::notePress(int c, int r, const juce::ModifierKeys &m)
             s.note[0] = (uint8_t)note;
         }
     });
-    dragStep = i;
+    /* drag sets the gate only when the press lit the note; a press that turned it off ignores the drag */
+    const Step &now = panel.pat().lanes[0].steps[(size_t)i];
+    bool lit = false;
+    for (int k = 0; now.on && k < now.n; k++)
+        lit = lit || now.note[(size_t)k] == note;
+    dragStep = lit ? i : -1;
     dragCol = c;
     panel.repaintDynamic();
 }
