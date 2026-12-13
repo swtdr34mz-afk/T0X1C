@@ -2509,18 +2509,15 @@ void T0x1cPanel::showDeviceMenu(juce::Component *c, int t)
 /* ---- the picture ---- */
 void T0x1cPanel::drawBackground(juce::Graphics &g)
 {
-    g.fillAll(col::bg);
-    /* the name: T-zero-X-one-C, the zero with its slash */
+    swtd::glass::background(g, getLocalBounds().toFloat());
+    /* the name in lit dots: T 0 X 1 C, the digits violet */
     {
-        auto logo = R(34, 10, 240, 70);
-        g.setFont(fonts.heavy(76.0f));
-        g.setColour(col::lime);
-        g.drawText("T0X1C", logo, juce::Justification::centredLeft);
-        juce::GlyphArrangement ga;
-        ga.addFittedText(fonts.heavy(76.0f), "T0X1C", logo.getX(), logo.getY(), logo.getWidth(), logo.getHeight(), juce::Justification::centredLeft, 1);
-        if (ga.getNumGlyphs() >= 2) {
-            auto z = ga.getBoundingBox(1, 1, true).reduced(6.0f, 14.0f);
-            g.drawLine(z.getX() + 2, z.getBottom() - 2, z.getRight() - 2, z.getY() + 2, 5.0f);
+        const float h = 44.0f, cw = 6.0f * h / 8.2f;
+        const char *parts[] = {"T", "0", "X", "1", "C"};
+        float x = 34.0f;
+        for (int i = 0; i < 5; ++i) {
+            swtd::glass::dotText(g, parts[i], R(x, 22, cw, h), h, i % 2 ? swtd::glass::VIOLET : swtd::glass::CYAN, juce::Justification::centredLeft);
+            x += cw;
         }
         g.setFont(fonts.label(19.0f));
         g.setColour(col::textDim);
@@ -2533,10 +2530,17 @@ void T0x1cPanel::drawBackground(juce::Graphics &g)
     }
     /* the frames: an elbow over the tracks into a bar over the display; its mirror over the controls; the bars
      * between the rows. The section names sit in the bars, in black. */
-    g.setColour(col::lilac);
-    g.fillPath(look::elbow(40, 302, 1190, 96, 22, 124, 28, 6, true));
-    g.setColour(col::sky);
-    g.fillPath(look::elbow(1590, 1640, 1210, 96, 22, 124, 28, 6, false));
+    {
+        auto e1 = look::elbow(40, 302, 1190, 96, 22, 124, 28, 6, true), e2 = look::elbow(1590, 1640, 1210, 96, 22, 124, 28, 6, false);
+        e1.closeSubPath();
+        e2.closeSubPath();
+        g.setColour(col::lilac.withAlpha(0.12f));
+        g.fillPath(e1);
+        swtd::glass::glowStroke(g, e1, col::lilac.withAlpha(0.8f), 1.2f);
+        g.setColour(col::sky.withAlpha(0.12f));
+        g.fillPath(e2);
+        swtd::glass::glowStroke(g, e2, col::sky.withAlpha(0.8f), 1.2f);
+    }
     auto bar = [&](R r, juce::Colour c) { look::block(g, r, c, r.getHeight() * 0.5f); };
     bar(R(40, 774, 262, 16), col::coral);
     bar(R(320, 774, 870, 16), col::sand);

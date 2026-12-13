@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #pragma once
+#include "SwtdGlass.h"
 /* T0X1C - how it looks: flat. Black ground, solid colour blocks with rounded "elbows" framing the sections, tall
  * condensed type sitting low and right in its block. No textures, no shading, no glow: the colour is the information.
  * Every track has its own colour; it runs through its block, its pads, the encoders' bars and the overview.
@@ -11,12 +12,12 @@ namespace look
 {
 namespace col
 {
-inline const juce::Colour bg{0xff000000}, tile{0xff131416}, tileHi{0xff1c1d21}, off{0xff1d1e22}, offDeep{0xff0c0d0e}, rule{0xff2a2b30};
-inline const juce::Colour lime{0xffc6f432}, lilac{0xffb3a6f2}, sand{0xffe9d8a6}, sky{0xff86b6f2}, coral{0xfff28a62}, rose{0xffcf8fa2},
+inline const juce::Colour bg{0xff0b0c0e}, tile{0xff121419}, tileHi{0xff181b22}, off{0xff15181d}, offDeep{0xff0c0d11}, rule{0xff17414b};
+inline const juce::Colour lime{0xff00d4ff}, lilac{0xffb3a6f2}, sand{0xffe9d8a6}, sky{0xff86b6f2}, coral{0xfff28a62}, rose{0xffcf8fa2},
     teal{0xff63ccb8}, steel{0xff8f98ab}, red{0xffff5a4e};
-inline const juce::Colour text{0xfff2f2ee}, textDim{0xff8a8d96}, ink{0xff000000};
+inline const juce::Colour text{0xffe9eef0}, textDim{0xff8a929c}, ink{0xffe9eef0};   /* (glass: text on the lit blocks is light) */
 /* (the names the panel's code uses) */
-inline const juce::Colour toxic = lime, toxicHot = juce::Colour(0xffeaffb0), amber = sand, white = text, legend = text, legendDim = textDim;
+inline const juce::Colour toxic = lime, toxicHot = juce::Colour(0xff9ff0ff), amber = sand, white = text, legend = text, legendDim = textDim;
 inline const juce::Colour oled = lime, oledDim = steel, oledBg = bg;
 inline const juce::Colour brand{0xff00d1e0};   /* (SWTD cyan: the brand mark only) */
 } // namespace col
@@ -41,11 +42,22 @@ struct Fonts {
     juce::Font lcd(float h) const { return f(mono, h); }
 };
 
-/* a solid block */
+/* a glass block: dark, its colour lit through and glowing at the edge (a chosen one brighter than a quiet one) */
 inline void block(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c, float radius = 8.0f)
 {
-    g.setColour(c);
-    g.fillRoundedRectangle(r, juce::jmin(radius, r.getHeight() * 0.5f, r.getWidth() * 0.5f));
+    juce::Path p;
+    p.addRoundedRectangle(r.reduced(1.0f), juce::jmin(radius, r.getHeight() * 0.5f, r.getWidth() * 0.5f));
+    const float lit = c.getBrightness();
+    if (lit < 0.3f) {   /* a dark one (an empty key, a tile): a faint cyan edge so it is there */
+        g.setColour(juce::Colour(0xff121419).withAlpha(0.8f));
+        g.fillPath(p);
+        g.setColour(swtd::glass::CYAN.withAlpha(0.28f));
+        g.strokePath(p, juce::PathStrokeType(1.0f));
+        return;
+    }
+    g.setColour(c.withAlpha(0.06f + 0.22f * lit * lit));
+    g.fillPath(p);
+    swtd::glass::glowStroke(g, p, c.withAlpha(0.35f + 0.6f * lit), 1.0f + 0.6f * lit);
 }
 
 /* a label low and right in its block (the console way) */

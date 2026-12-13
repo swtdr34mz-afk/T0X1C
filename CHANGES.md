@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+<!-- no-announce -->
+
+- **New look:** dark glass panels with glowing edges and lit dot-matrix headings, the same style as the other SWTD AUDIO tools. [minor]
 
 ## 1.1.4
 - Fix: INIT is really blank now - the STOCH track stays silent until you turn up its DENSITY. (Thanks IcedQuinn for the report!)
