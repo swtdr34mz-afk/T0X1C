@@ -5,6 +5,7 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+- Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
 
 ## 1.1.4
 - Fix: INIT is really blank now - the STOCH track stays silent until you turn up its DENSITY. (Thanks IcedQuinn for the report!)
