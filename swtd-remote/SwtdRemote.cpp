@@ -1,4 +1,5 @@
 #include "SwtdRemote.h"
+#include <random>
 
 #include "qrcodegen/qrcodegen.hpp"
 
