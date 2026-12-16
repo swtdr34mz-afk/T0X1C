@@ -11,6 +11,7 @@
  *    a click on a list value opens the list, right-click on an automatable one: the host's menu (MIDI learn).
  *  - Below: FILL, FLOW, REC, CAPTURE; step pages, patterns, scenes; PLAY, UNDO, REDO; DRAG MIDI into the DAW. */
 #include "PluginProcessor.h"
+#include "SwtdKofi.h"   /* (a copy of swtd-common's) */
 #include "SectionZoom.h"
 #include <juce_gui_extra/juce_gui_extra.h>
 
@@ -28,6 +29,7 @@ public:
 private:
     T0x1cProcessor &proc;
     std::unique_ptr<T0x1cPanel> panel;
+    swtd::KofiButton kofi;   /* behind the version, on its height */
     std::unique_ptr<szoom::Driver> zoom;
     juce::TooltipWindow tips{this, 600};
     bool sized = false;
