@@ -5,6 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+
+## 1.1.6
 - New: a small Ko-fi button behind the version. <!-- no-announce -->
 
 ## 1.1.5
