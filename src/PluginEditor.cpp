@@ -2621,6 +2621,8 @@ T0x1cEditor::T0x1cEditor(T0x1cProcessor &p) : AudioProcessorEditor(&p), proc(p)
     panel = std::make_unique<T0x1cPanel>(p);
     addAndMakeVisible(*panel);
     panel->setBounds(0, 0, W, H);
+    kofi.setBounds(1649, 37, 22, 22);
+    panel->addAndMakeVisible(kofi);
     zoom = std::make_unique<szoom::Driver>(*this, *panel, (float)W, (float)H, col::lime, col::ink, nullptr);
     {
         juce::Font f = panel->fonts.label(17.0f);
