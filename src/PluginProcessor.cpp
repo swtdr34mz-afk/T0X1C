@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -111,9 +112,9 @@ void T0x1cProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 void T0x1cProcessor::setParam(const juce::String &id, float plain)
 {
     if (auto *p = param(id)) {
-        p->beginChangeGesture();
+        swtd::gestureBegin(p);
         p->setValueNotifyingHost(p->convertTo0to1(plain));
-        p->endChangeGesture();
+        swtd::gestureEnd(p);
     }
 }
 
