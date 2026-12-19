@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "BinaryData.h"
 #include "Br41nrodLink.h"
 #include "Look.h"
@@ -336,7 +337,7 @@ public:
             panel.proc.pushUndo();
         if (slot.param.isNotEmpty())
             if (auto *p = panel.proc.param(slot.param))
-                p->beginChangeGesture();
+                swtd::gestureBegin(p);
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
@@ -356,7 +357,7 @@ public:
             return;
         if (slot.param.isNotEmpty())
             if (auto *p = panel.proc.param(slot.param))
-                p->endChangeGesture();
+                swtd::gestureEnd(p);
         if (!moved && slot.click && e.getNumberOfClicks() == 1)
             slot.click();
     }
@@ -1635,9 +1636,9 @@ void T0x1cPanel::paramDelta(const juce::String &id, int d)
 void T0x1cPanel::paramReset(const juce::String &id)
 {
     if (auto *p = proc.param(id)) {
-        p->beginChangeGesture();
+        swtd::gestureBegin(p);
         p->setValueNotifyingHost(p->getDefaultValue());
-        p->endChangeGesture();
+        swtd::gestureEnd(p);
     }
 }
 
