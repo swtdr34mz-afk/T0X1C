@@ -5,6 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+
+## 1.4
 - Preview sounds: drums play in the middle; the kick on the first track was panned to the left
 
 ## 1.3
