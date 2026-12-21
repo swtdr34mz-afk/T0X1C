@@ -44,7 +44,7 @@ public:
         v.freq = 440.0 * std::pow(2.0, (note - 69) / 12.0);
         v.drum = kind == 4 ? drumFor(note) : -1;
         v.seed = (uint32_t)(note * 7919 + track * 104729 + counter++);
-        v.pan = 0.5f + (float)((track % 4) - 1.5) * 0.12f;
+        v.pan = v.drum >= 0 ? 0.5f : 0.5f + (float)((track % 4) - 1.5) * 0.12f;   /* (drums in the middle: the kick was left) */
     }
     void noteOff(int track, int note)
     {
