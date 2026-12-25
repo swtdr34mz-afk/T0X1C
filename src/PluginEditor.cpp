@@ -2642,9 +2642,9 @@ T0x1cEditor::T0x1cEditor(T0x1cProcessor &p) : AudioProcessorEditor(&p), proc(p)
         area = d->userArea;
     double fit = juce::jmin((area.getWidth() - 40) / w, (area.getHeight() - 90) / h);
     fit = juce::jlimit(0.45, 1.6, fit);
-    /* the very first time: its own size (100 %), smaller only where the screen is too small for it (then 90 % of the
-     * screen's width, 85 % of its height). Never larger: on a 4K screen "as large as the screen allows" was huge. */
-    const double first = juce::jlimit(0.45, juce::jmin(1.0, fit), juce::jmin(area.getWidth() * 0.9 / w, area.getHeight() * 0.85 / h));
+    /* the very first time: its own size (100 %), smaller only where the screen is too small for it (then 78 % of the
+     * screen's width, 74 % of its height). Never larger: on a 4K screen "as large as the screen allows" was huge. */
+    const double first = juce::jlimit(0.45, juce::jmin(1.0, fit), juce::jmin(area.getWidth() * 0.78 / w, area.getHeight() * 0.74 / h));
     setResizable(true, true);
     setResizeLimits((int)(w * 0.45), (int)(h * 0.45), (int)(w * juce::jmax(0.5, fit)), (int)(h * juce::jmax(0.5, fit)));
     getConstrainer()->setFixedAspectRatio(w / h);
