@@ -8,7 +8,7 @@ from automation, and get the same "random" on every bounce. Spoken "toxic". Free
 ![T0X1C](docs/t0x1c.png)
 
 **Download:** [Releases](https://github.com/swtdr34mz-afk/T0X1C/releases) ·
-**Bugs & ideas:** [Discord](https://discord.gg/38wPnGZb7) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
+**Bugs & ideas:** [Discord](https://discord.gg/QEp8KqBcdG) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
 
 VST3 for Windows, macOS and Linux · AU on the Mac · LV2 on Linux · standalone app on the Mac and Linux.
 
