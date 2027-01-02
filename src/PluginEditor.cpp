@@ -323,7 +323,8 @@ public:
             if (slot.reset) {
                 juce::PopupMenu m;
                 m.addItem(1, "Reset");
-                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [this](int r) {
+                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [this, here = juce::Component::SafePointer<juce::Component>(this)](int r) {
+                    if (r == 0 || here == nullptr) return;   /* (nothing chosen, or the window was closed under the open menu: this is gone) */
                     if (r == 1 && slot.reset)
                         slot.reset();
                     panel.repaintDynamic();
@@ -2387,7 +2388,8 @@ void T0x1cPanel::showPresetMenu(juce::Component *c)
     m.addItem(900, "Save as...");
     m.addItem(901, "Open a .t0x1c file...");
     m.addItem(902, "Show the folder");
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(c), [this, list](int r) {
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(c), [this, list, here = juce::Component::SafePointer<juce::Component>(this)](int r) {
+        if (r == 0 || here == nullptr) return;   /* (nothing chosen, or the window was closed under the open menu: this is gone) */
         if (r >= 1 && r <= factoryCount()) {
             auto p = std::make_unique<Project>();
             factoryProject(r - 1, *p);
